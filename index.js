@@ -12,21 +12,36 @@ const express = require("express");
 const app = express();
 app.use(cors());
 
-initConfig(); /* Validates if we have necessary configs in .env */
-initDB();
-initServices();
-initRoute(app);
-initProductionSetup(app);
+async function start() {
+  initConfig();
+  const connection = initDB();
+  if (process.env.NODE_ENV === "production") {
+    await connection;
+  } else {
+    connection.catch((error) => console.error("Connection failed", error));
+  }
 
-app.set("view-engine", "ejs");
+  initServices();
+  initRoute(app);
+  initProductionSetup(app);
 
-app.get("/", (req, res) => {
-  res.status(200).render("index.ejs");
+  app.set("view-engine", "ejs");
+
+  app.get("/", (req, res) => {
+    res.status(200).render("index.ejs");
+  });
+
+  app.all("*", (req, res) => {
+    res.status(404).json({ message: "not found" }).end();
+  });
+
+  const port = config.get("port") || 3000;
+  app.listen({ port, host: process.env.HOST }, () => {
+    console.log(`Listening on port ${port}...`);
+  });
+}
+
+start().catch((error) => {
+  console.error("FATAL ERROR: Application startup failed", error.name);
+  process.exit(1);
 });
-
-app.all("*", (req, res) => {
-  res.status(404).json({ message: "not found" }).end();
-});
-
-const port = config.get("port") || 3000;
-app.listen(port, () => console.log(`Listening on port ${port}...`));

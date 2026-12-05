@@ -1,5 +1,24 @@
 # node-api
 
+## Oracle Cloud deployment
+
+Use a verified Node.js 22 build for the VM's architecture, with `node` available at `/usr/local/bin/node`. Create a `node-api` system user and group. Extract the archive of the release commit into `/opt/node-api/releases/<commit>` and run `npm ci --omit=dev` in that directory as an unprivileged user. Point `/opt/node-api/current` at the installed release and install `deploy/oci/node-api.service` in `/etc/systemd/system`.
+
+Create `/etc/node-api.env` owned by `root:root` with mode `0600`. Set `NODE_ENV=production`, `HOST=127.0.0.1`, and `PORT=3000`. Supply `PRODUCTION_DB_URL`, `PRIVATE_JWT_KEY`, `PROJECT_SUPER_USER`, `NODE_MAILER_EMAIL_USER`, and `NODE_MAILER_EMAIL_PASS` from the production service. If the database uses an IP access list, add the VM's reserved IPv4 as a `/32`. Run `sudo systemctl daemon-reload` and `sudo systemctl enable --now node-api`.
+
+Allow TCP `80` and `443` in OCI and the host firewall. Restrict TCP `22` on both firewalls to your public IPv4 and keep TCP `3000` private. Render the HTTP template by replacing `__PUBLIC_IPV4__` with the VM's reserved IPv4, then install it in `/etc/nginx/conf.d/node-api-http.conf`. Create `/var/www/letsencrypt/.well-known/acme-challenge`, run `sudo nginx -t`, and reload Nginx.
+
+With Certbot 5.4 or newer, set `public_ip` to the reserved IPv4 and request a short-lived IP certificate. Use `--dry-run` for the first challenge test, then run the command without it to issue the certificate.
+
+```sh
+sudo certbot certonly --webroot --webroot-path /var/www/letsencrypt \
+  --preferred-profile shortlived --cert-name "$public_ip" --ip-address "$public_ip"
+```
+
+Render the HTTPS template with the same IPv4 and install it in `/etc/nginx/conf.d/node-api-https.conf`. Validate and reload Nginx. Install `deploy/oci/reload-nginx` at `/etc/letsencrypt/renewal-hooks/deploy/reload-nginx` with mode `0755`. Confirm Certbot's renewal timer is active and run `sudo certbot renew --dry-run --run-deploy-hooks`.
+
+From another machine, check the HTTP redirect and trusted HTTPS on `/health-check` and `/api/genres`. Test login, an authenticated request, and the password-reset email and link with a test account. Reboot and verify the services and endpoints again before switching the frontend's API URL. Keep the prior Render URL available through the first successful renewal. For an OCI release rollback, repoint `/opt/node-api/current` to the prior release and restart `node-api`.
+
 ## [0.0.26]
 
 - [Feature]: Add route for deleting customer's connection. (#17)
