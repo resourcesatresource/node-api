@@ -1,6 +1,192 @@
-<h1>node-api</h1>
-<p>you can make https request to work with the api endpoints</p>
-<P>GET <a href="https://node-api-3m9u.onrender.com/api/genres">/api/genres</a> : list of movies genres</P>
-<p>GET <a href="https://node-api-3m9u.onrender.com/api/users">api/users</a> : list of all users only if authorized</p>
-<p>POST <a href="https://node-api-3m9u.onrender.com/api/users">/api/users</a> : create new user with email and passwords
-</p>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Movies Genres API Reference</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, sans-serif;
+      color: #17253a;
+      background: #f6f8fc;
+      line-height: 1.55;
+      --muted: #465770;
+      --border: #d8e1ed;
+      --link: #184b9e;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    a { color: var(--link); text-underline-offset: .18em; }
+    a:focus-visible, summary:focus-visible { outline: 3px solid #3575d4; outline-offset: 3px; }
+    h1, h2, h3, p { margin: 0; }
+    h1 { font-size: clamp(2rem, 4.5vw, 3.2rem); line-height: 1.1; }
+    h2 { font-size: 1.5rem; }
+    h3 { font-size: 1rem; }
+    code, pre { font-family: ui-monospace, Menlo, Consolas, monospace; }
+    code { overflow-wrap: anywhere; }
+    pre {
+      margin: .65rem 0 0;
+      padding: .9rem 1rem;
+      border-radius: .55rem;
+      background: #14243a;
+      color: #f1f5fb;
+      overflow: auto;
+      font-size: .85rem;
+    }
+    .hero { color: #f4f7ff; background: #102440; }
+    .hero-content, .layout { max-width: 78rem; margin: auto; padding-inline: clamp(1rem, 5vw, 3rem); }
+    .hero-content { display: flex; align-items: end; justify-content: space-between; gap: 1.5rem; padding-block: 2.75rem; }
+    .hero p { margin-top: 1rem; color: #c7d8ef; }
+    .hero code { display: inline-block; margin-left: .2em; color: #fff; }
+    .spec-link {
+      display: inline-block; white-space: nowrap; border-radius: .5rem;
+      padding: .65rem 1rem; background: #fff; color: #163961;
+      font-weight: 650; text-decoration: none;
+    }
+    .spec-link:hover { background: #e6effa; }
+    .layout { display: grid; grid-template-columns: 12rem minmax(0, 1fr); gap: 2.5rem; padding-block: 2rem 3rem; }
+    .navigation { position: sticky; top: 1rem; align-self: start; }
+    .navigation ul { margin: 0; padding: 0; list-style: none; }
+    .navigation a { display: block; padding: .5rem .65rem; border-radius: .4rem; text-decoration: none; }
+    .navigation a:hover { background: #e6eef9; text-decoration: underline; }
+    .overview, .operation { background: white; border: 1px solid var(--border); border-radius: .7rem; }
+    .overview { padding: 1.25rem; }
+    .overview p { margin-top: .55rem; }
+    .overview p, .group-description, .operation p, .response-list dd { color: var(--muted); }
+    .group { margin-top: 2rem; }
+    .group-description { margin: .2rem 0 .75rem; }
+    .operation { margin-bottom: .5rem; }
+    .operation summary {
+      display: grid; grid-template-columns: 4.1rem minmax(0, 1fr) auto 1.2rem;
+      align-items: center; gap: .7rem; padding: .75rem .9rem;
+      cursor: pointer; list-style: none; border-radius: inherit;
+    }
+    .operation summary::-webkit-details-marker { display: none; }
+    .operation summary::after { content: "+"; color: var(--link); font-size: 1.2rem; text-align: center; }
+    .operation[open] summary::after { content: "−"; }
+    .operation summary:hover, .operation[open] summary { background: #f0f5fc; }
+    .operation-title { min-width: 0; }
+    .operation-title code { display: block; color: #162945; font-size: .91rem; font-weight: 700; }
+    .summary, .access { color: var(--muted); font-size: .82rem; }
+    .method { color: #163c6e; background: #e7effc; border-radius: .3rem; padding: .25rem; text-align: center; font-weight: 750; font-size: .73rem; }
+    .method-get { color: #154f40; background: #dcf4e9; }
+    .method-patch, .method-put { color: #643e07; background: #fff0d5; }
+    .method-delete { color: #7b2a32; background: #fce5e9; }
+    .operation-body { padding: 1rem; border-top: 1px solid var(--border); }
+    .operation-body section + section, .operation-body p + section { margin-top: 1rem; }
+    .field-list, .response-list { margin: .35rem 0 0; }
+    .field-list > div, .response-list > div { border-bottom: 1px solid #edf1f8; padding: .45rem 0; }
+    dt { font-weight: 650; }
+    dd { margin: .15rem 0 0; }
+    .field-list dt span { color: var(--muted); font-size: .8rem; font-weight: 500; }
+    .response-list dt { color: #184b9e; }
+    .response-list dt.success { color: #154f40; }
+    @media (max-width: 760px) {
+      .hero-content { align-items: start; flex-direction: column; padding-block: 2rem; }
+      .layout { display: block; }
+      .navigation { position: static; margin-bottom: 1rem; }
+      .navigation ul { display: flex; flex-wrap: wrap; }
+      .operation summary { grid-template-columns: 4.1rem minmax(0, 1fr) 1.2rem; }
+      .operation summary::after { grid-column: 3; grid-row: 1; }
+      .access { grid-column: 2; grid-row: 2; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-content">
+      <div>
+        <h1>Movies Genres API</h1>
+        <p>Production base URL <code><%= baseUrl %></code></p>
+      </div>
+      <a class="spec-link" href="/openapi.json">OpenAPI JSON</a>
+    </div>
+  </header>
+  <div class="layout">
+    <nav class="navigation" aria-label="API sections">
+      <ul>
+        <li><a href="#getting-started">Getting started</a></li>
+        <% for (const group of groups) { %>
+          <li><a href="#<%= group.id %>"><%= group.name %></a></li>
+        <% } %>
+      </ul>
+    </nav>
+    <main>
+      <section id="getting-started" class="overview">
+        <h2>Getting started</h2>
+        <p>Read <a href="/api/genres">the genres list</a> without an account.</p>
+        <pre><code>curl <%= baseUrl %>/api/genres</code></pre>
+        <p>Send <code>Content-Type: application/json</code> with JSON requests. Log in with <code>POST /api/auth</code> and send the returned <code>secureToken</code> as the value of <code>x-auth-token</code> on protected routes. Use the <code>token</code> field in the JSON body for <code>POST /api/auth/verify-token</code>.</p>
+        <p>Operations marked <strong>Superuser</strong> require the <code>x-auth-token</code> header and an administrator account whose email matches the configured superuser.</p>
+      </section>
+      <% for (const group of groups) { %>
+        <section class="group" aria-labelledby="<%= group.id %>">
+          <h2 id="<%= group.id %>"><%= group.name %></h2>
+          <p class="group-description"><%= group.description %></p>
+          <% for (const operation of group.operations) { %>
+            <details class="operation" id="<%= operation.id %>">
+              <summary>
+                <span class="method method-<%= operation.method %>"><%= operation.method.toUpperCase() %></span>
+                <span class="operation-title">
+                  <code><%= operation.path %></code>
+                  <span class="summary"><%= operation.summary %></span>
+                </span>
+                <span class="access"><%= operation.access %></span>
+              </summary>
+              <div class="operation-body">
+                <% if (operation.description) { %>
+                  <p><%= operation.description %></p>
+                <% } %>
+                <% if (operation.parameters.length) { %>
+                  <section>
+                    <h3>Path parameters</h3>
+                    <dl class="field-list">
+                      <% for (const parameter of operation.parameters) { %>
+                        <div>
+                          <dt><code><%= parameter.name %></code> <span>required</span></dt>
+                          <dd><%= parameter.description %> Example <code><%= parameter.example %></code></dd>
+                        </div>
+                      <% } %>
+                    </dl>
+                  </section>
+                <% } %>
+                <% if (operation.request) { %>
+                  <section>
+                    <h3>JSON body</h3>
+                    <dl class="field-list">
+                      <% for (const [name, field] of Object.entries(operation.request.properties)) { %>
+                        <div>
+                          <dt><code><%= name %></code> <span><%= field.type %> · <%= operation.request.required?.includes(name) ? 'required' : 'optional' %></span></dt>
+                          <dd><%= field.description %></dd>
+                        </div>
+                      <% } %>
+                    </dl>
+                    <pre><code><%= JSON.stringify(operation.request.example, null, 2) %></code></pre>
+                  </section>
+                <% } %>
+                <section>
+                  <h3>Responses</h3>
+                  <dl class="response-list">
+                    <% for (const response of operation.responses) { %>
+                      <div>
+                        <dt class="<%= response.status === '200' ? 'success' : '' %>">HTTP <%= response.status %></dt>
+                        <dd>
+                          <%= response.description %>
+                          <% if (response.example !== undefined) { %>
+                            <pre><code><%= JSON.stringify(response.example, null, 2) %></code></pre>
+                          <% } %>
+                        </dd>
+                      </div>
+                    <% } %>
+                  </dl>
+                </section>
+              </div>
+            </details>
+          <% } %>
+        </section>
+      <% } %>
+    </main>
+  </div>
+</body>
+</html>

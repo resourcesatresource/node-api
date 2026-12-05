@@ -1,4 +1,5 @@
 const express = require("express");
+const config = require("config");
 const { pick } = require("lodash");
 
 const { User, getByEmail, update: updateUser } = require("../models/user");
@@ -21,9 +22,11 @@ const {
   isResetTokenExpired,
 } = require("../controller/authentications/helpers");
 
-const RESET_EMAIL_DETAILS = {
-  SUBJECT: "[Movies Genres]: Password Reset Request",
-  TEXT: 'Click this link to reset your password for "Movies Genres" -\nhttps://movies-genres.netlify.app/reset-password?token={{resetToken}}\nThis link is only valid for 1 hour from now.\n\nTeam ASAP - Movies Genres',
+const RESET_EMAIL_SUBJECT = "[Movies Genres]: Password Reset Request";
+
+const getResetEmailText = (resetToken) => {
+  const frontendUrl = config.get("frontendUrl").replace(/\/+$/, "");
+  return `Click this link to reset your password for "Movies Genres" -\n${frontendUrl}/reset-password?token=${resetToken}\nThis link is only valid for 1 hour from now.\n\nTeam ASAP - Movies Genres`;
 };
 
 const router = express.Router();
@@ -76,8 +79,8 @@ router.post(
 
     await sendEmail(
       email,
-      RESET_EMAIL_DETAILS.SUBJECT,
-      RESET_EMAIL_DETAILS.TEXT.replace("{{resetToken}}", resetToken)
+      RESET_EMAIL_SUBJECT,
+      getResetEmailText(resetToken)
     );
 
     const newTokenExpiresAt = new Date();
