@@ -5,6 +5,7 @@ const cors = require("cors");
 const initDB = require("./startup/db");
 const initServices = require("./startup/services");
 const initRoute = require("./startup/routes");
+const initDocumentation = require("./startup/routes/docs");
 const initConfig = require("./startup/config");
 const initProductionSetup = require("./startup/prod");
 
@@ -24,12 +25,7 @@ async function start() {
   initServices();
   initRoute(app);
   initProductionSetup(app);
-
-  app.set("view-engine", "ejs");
-
-  app.get("/", (req, res) => {
-    res.status(200).render("index.ejs");
-  });
+  initDocumentation(app);
 
   app.all("*", (req, res) => {
     res.status(404).json({ message: "not found" }).end();

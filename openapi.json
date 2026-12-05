@@ -1,0 +1,2275 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "node-api",
+    "version": "0.0.27",
+    "description": "Movies Genres API reference."
+  },
+  "servers": [
+    {
+      "url": "https://137.23.58.36",
+      "description": "Oracle Cloud production API"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Service",
+      "description": "Reference and availability."
+    },
+    {
+      "name": "Authentication",
+      "description": "Sign-in, session verification, and reset emails."
+    },
+    {
+      "name": "Genres",
+      "description": "Read, create, and manage movie genres."
+    },
+    {
+      "name": "Users",
+      "description": "Accounts, profiles, and password changes."
+    },
+    {
+      "name": "Administration",
+      "description": "Administrator requests and access."
+    },
+    {
+      "name": "Customers",
+      "description": "Public profiles and saved connections."
+    }
+  ],
+  "paths": {
+    "/": {
+      "get": {
+        "tags": [
+          "Service"
+        ],
+        "operationId": "getReference",
+        "summary": "View the API reference",
+        "x-access": "Public",
+        "responses": {
+          "200": {
+            "description": "HTML API reference.",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health-check": {
+      "get": {
+        "tags": [
+          "Service"
+        ],
+        "operationId": "getHealth",
+        "summary": "Check whether the API is responding",
+        "description": "Returns the status of the HTTP process. Use GET /api/genres for a database-backed smoke check.",
+        "x-access": "Public",
+        "responses": {
+          "200": {
+            "description": "API is responding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Success"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/openapi.json": {
+      "get": {
+        "tags": [
+          "Service"
+        ],
+        "operationId": "getOpenApi",
+        "summary": "Download the OpenAPI specification",
+        "x-access": "Public",
+        "responses": {
+          "200": {
+            "description": "OpenAPI document for this API.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "operationId": "login",
+        "summary": "Log in",
+        "description": "Use secureToken from the response for later authenticated requests.",
+        "x-access": "Public",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "JWT and user summary.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Incorrect password.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unknown email, invalid JSON fields, or the operation could not be completed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/request-reset-password": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "operationId": "requestPasswordReset",
+        "summary": "Request a reset email",
+        "description": "Sends a reset link to the account email. The link contains a token valid for one hour, and the API blocks a second request while a reset is pending.",
+        "x-access": "Public",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetRequestInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Reset email was sent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Success"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A password-reset email was already sent for the pending request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unknown email, invalid JSON fields, or the operation could not be completed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The mail provider did not accept the reset email.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/reset-password": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "operationId": "resetPassword",
+        "summary": "Set a new password using the email link",
+        "description": "Pass the link’s token query parameter as validationToken. A successful reset consumes the pending request.",
+        "x-access": "Public",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Password updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Success"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The reset request was already used or is no longer pending.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unknown account, invalid JSON fields, or the operation could not be completed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Invalid or expired reset token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/verify-token": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "operationId": "verifyToken",
+        "summary": "Verify a login token and get the current profile",
+        "description": "Read the current user by passing token in the JSON body. The profile image is a data URL or null.",
+        "x-access": "JWT in request body",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyTokenInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Current profile for the verified token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerifiedToken"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "502": {
+            "$ref": "#/components/responses/InvalidToken"
+          }
+        }
+      }
+    },
+    "/api/genres": {
+      "get": {
+        "tags": [
+          "Genres"
+        ],
+        "operationId": "listGenres",
+        "summary": "List genres",
+        "description": "Returns an array. Entries with author details include authorId, authorName, and authorEmail. Older entries can have the plain genre shape.",
+        "x-access": "Public",
+        "responses": {
+          "200": {
+            "description": "Genres with available author details.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/GenreWithAuthor"
+                      },
+                      {
+                        "$ref": "#/components/schemas/Genre"
+                      }
+                    ]
+                  },
+                  "example": [
+                    {
+                      "_id": "507f1f77bcf86cd799439012",
+                      "name": "Adventure",
+                      "authorId": "507f1f77bcf86cd799439011",
+                      "authorName": "Sam Lee",
+                      "authorEmail": "sam@example.com"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Genres"
+        ],
+        "operationId": "createGenre",
+        "summary": "Create a genre",
+        "description": "The authenticated user becomes the author.",
+        "x-access": "JWT in x-auth-token",
+        "security": [
+          {
+            "JwtHeader": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenreInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Created genre.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Genre"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/InvalidInput"
+          },
+          "502": {
+            "$ref": "#/components/responses/InvalidToken"
+          }
+        }
+      }
+    },
+    "/api/genres/{id}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/GenreId"
+        }
+      ],
+      "get": {
+        "tags": [
+          "Genres"
+        ],
+        "operationId": "getGenre",
+        "summary": "Get one genre",
+        "description": "Returns the genre with its author ID when present.",
+        "x-access": "Public",
+        "responses": {
+          "200": {
+            "description": "Genre record.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Genre"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The ID is invalid or no matching record exists.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Genres"
+        ],
+        "operationId": "updateGenre",
+        "summary": "Rename a genre",
+        "description": "Only the author can rename a genre.",
+        "x-access": "JWT in x-auth-token",
+        "security": [
+          {
+            "JwtHeader": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenreInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated genre.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Genre"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "The authenticated user is not the author.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The ID is invalid or no matching record exists.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InvalidInput"
+          },
+          "502": {
+            "$ref": "#/components/responses/InvalidToken"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Genres"
+        ],
+        "operationId": "deleteGenre",
+        "summary": "Delete a genre",
+        "description": "The genre author or an administrator can delete it.",
+        "x-access": "JWT in x-auth-token",
+        "security": [
+          {
+            "JwtHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted genre wrapped in response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenreDeleteResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "The authenticated user is neither the author nor an administrator.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The ID is invalid or no matching record exists.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "502": {
+            "$ref": "#/components/responses/InvalidToken"
+          }
+        }
+      }
+    },
+    "/api/users": {
+      "get": {
+        "tags": [
+          "Users"
+        ],
+        "operationId": "listUsers",
+        "summary": "List user records",
+        "description": "Returns stored user records. The response is sensitive and restricted to the superuser.",
+        "x-access": "Superuser",
+        "security": [
+          {
+            "JwtHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Stored user records.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AdminUserRecord"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/SuperUserRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "502": {
+            "$ref": "#/components/responses/InvalidToken"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Users"
+        ],
+        "operationId": "registerUser",
+        "summary": "Register an account",
+        "description": "Returns a JWT in token. Registration normally creates a linked customer record.",
+        "x-access": "Public",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "New user and token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisteredUser"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "An account already uses the email.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InvalidInput"
+          }
+        }
+      }
+    },
+    "/api/users/me": {
+      "patch": {
+        "tags": [
+          "Users"
+        ],
+        "operationId": "updateProfile",
+        "summary": "Update your profile",
+        "description": "Send any combination of name, username, and profileImage. Use POST /api/auth/verify-token to read the updated profile.",
+        "x-access": "JWT in x-auth-token",
+        "security": [
+          {
+            "JwtHeader": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Profile saved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Success"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The username is already taken.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/InvalidInput"
+          },
+          "502": {
+            "$ref": "#/components/responses/InvalidToken"
+          }
+        }
+      }
+    },
+    "/api/users/change-password": {
+      "post": {
+        "tags": [
+          "Users"
+        ],
+        "operationId": "changePassword",
+        "summary": "Change your password while signed in",
+        "description": "Provide the current password in old and a different password in new.",
+        "x-access": "JWT in x-auth-token",
+        "security": [
+          {
+            "JwtHeader": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Password updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Success"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Incorrect current password or the new password matches it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "502": {
+            "$ref": "#/components/responses/InvalidToken"
+          }
+        }
+      }
+    },
+    "/api/users/admin": {
+      "post": {
+        "tags": [
+          "Administration"
+        ],
+        "operationId": "requestAdmin",
+        "summary": "Request administrator access",
+        "description": "Adds the authenticated user to the configured superuser’s request list.",
+        "x-access": "JWT in x-auth-token",
+        "security": [
+          {
+            "JwtHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success with an empty response body."
+          },
+          "400": {
+            "description": "The account is already an administrator or already has a pending request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "502": {
+            "$ref": "#/components/responses/InvalidToken"
+          }
+        }
+      }
+    },
+    "/api/users/admins": {
+      "get": {
+        "tags": [
+          "Administration"
+        ],
+        "operationId": "listAdmins",
+        "summary": "List administrators",
+        "description": "Returns administrator records with the configured superuser excluded. The response is sensitive.",
+        "x-access": "Superuser",
+        "security": [
+          {
+            "JwtHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Stored administrator records.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AdminUserRecord"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/SuperUserRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "502": {
+            "$ref": "#/components/responses/InvalidToken"
+          }
+        }
+      }
+    },
+    "/api/users/admin/requests": {
+      "get": {
+        "tags": [
+          "Administration"
+        ],
+        "operationId": "listAdminRequests",
+        "summary": "List pending administrator requests",
+        "x-access": "Superuser",
+        "security": [
+          {
+            "JwtHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pending requests for the configured superuser.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AdminRequest"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/SuperUserRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "502": {
+            "$ref": "#/components/responses/InvalidToken"
+          }
+        }
+      }
+    },
+    "/api/users/admin/{id}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/UserEmail"
+        }
+      ],
+      "get": {
+        "tags": [
+          "Administration"
+        ],
+        "operationId": "getAdminStatus",
+        "summary": "Check an account’s administrator status",
+        "x-access": "Public",
+        "responses": {
+          "200": {
+            "description": "Administrator status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminStatus"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "No account uses the email, or the operation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/admin/{id}/grant": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/UserEmail"
+        }
+      ],
+      "post": {
+        "tags": [
+          "Administration"
+        ],
+        "operationId": "grantAdmin",
+        "summary": "Approve a pending administrator request",
+        "description": "Grants administrator access to the requester and removes the pending request.",
+        "x-access": "Superuser",
+        "security": [
+          {
+            "JwtHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success with an empty response body."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/SuperUserRequired"
+          },
+          "500": {
+            "description": "The email is not in the pending request list, or the operation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "$ref": "#/components/responses/InvalidToken"
+          }
+        }
+      }
+    },
+    "/api/users/admin/{id}/revoke": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/UserEmail"
+        }
+      ],
+      "post": {
+        "tags": [
+          "Administration"
+        ],
+        "operationId": "revokeAdmin",
+        "summary": "Remove administrator access",
+        "x-access": "Superuser",
+        "security": [
+          {
+            "JwtHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Administrator access removed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Success"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The account is not an administrator.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/SuperUserRequired"
+          },
+          "500": {
+            "description": "No account uses the email, or the operation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "$ref": "#/components/responses/InvalidToken"
+          }
+        }
+      }
+    },
+    "/api/customers": {
+      "get": {
+        "tags": [
+          "Customers"
+        ],
+        "operationId": "listCustomers",
+        "summary": "List customer records",
+        "x-access": "Superuser",
+        "security": [
+          {
+            "JwtHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Customer records.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Customer"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/SuperUserRequired"
+          },
+          "404": {
+            "description": "There are no customer records.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "502": {
+            "$ref": "#/components/responses/InvalidToken"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Customers"
+        ],
+        "operationId": "createCustomer",
+        "summary": "Create your customer record",
+        "description": "Uses the authenticated user’s ID and name. Registration normally creates this record automatically.",
+        "x-access": "JWT in x-auth-token",
+        "security": [
+          {
+            "JwtHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Created customer record.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Customer"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "description": "A record already exists for the account, or the operation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "$ref": "#/components/responses/InvalidToken"
+          }
+        }
+      }
+    },
+    "/api/customers/{id}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/CustomerLookup"
+        }
+      ],
+      "get": {
+        "tags": [
+          "Customers"
+        ],
+        "operationId": "getPublicCustomer",
+        "summary": "Look up a public customer profile",
+        "description": "Look up by user ID or username. Returns matching customer records as an array, with the user ID and profile image populated in userId.",
+        "x-access": "Public",
+        "responses": {
+          "200": {
+            "description": "Matching customer records with profile images.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PublicCustomer"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No account matches the username.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "No customer record matches the account, or the operation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/customers/connections": {
+      "patch": {
+        "tags": [
+          "Customers"
+        ],
+        "operationId": "addConnection",
+        "summary": "Add a connection to your customer record",
+        "description": "Requires name and url. If omitted, description and iconName are stored as empty strings.",
+        "x-access": "JWT in x-auth-token",
+        "security": [
+          {
+            "JwtHeader": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectionAddInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated customer record with its connections.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Customer"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/InvalidInput"
+          },
+          "502": {
+            "$ref": "#/components/responses/InvalidToken"
+          }
+        }
+      }
+    },
+    "/api/customers/connections/{id}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/ConnectionId"
+        }
+      ],
+      "patch": {
+        "tags": [
+          "Customers"
+        ],
+        "operationId": "editConnection",
+        "summary": "Edit one of your connections",
+        "description": "Use the ID from connections[]._id. Omitted description and iconName are set to empty strings.",
+        "x-access": "JWT in x-auth-token",
+        "security": [
+          {
+            "JwtHeader": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectionEditInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated customer record with its connections.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Customer"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "Invalid connection ID.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The connection is missing, the JSON fields are invalid, or the operation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "$ref": "#/components/responses/InvalidToken"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Customers"
+        ],
+        "operationId": "deleteConnection",
+        "summary": "Delete one of your connections",
+        "description": "Use the ID from connections[]._id.",
+        "x-access": "JWT in x-auth-token",
+        "security": [
+          {
+            "JwtHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated customer record after removing the connection.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Customer"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "The ID is invalid or no matching record exists.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "502": {
+            "$ref": "#/components/responses/InvalidToken"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "JwtHeader": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-auth-token",
+        "description": "Supply the JWT as the header value."
+      }
+    },
+    "parameters": {
+      "GenreId": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "MongoDB ObjectId of the genre.",
+        "schema": {
+          "$ref": "#/components/schemas/ObjectId"
+        },
+        "example": "507f1f77bcf86cd799439012"
+      },
+      "UserEmail": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "URL-encoded account email address. Encode it as a path segment.",
+        "schema": {
+          "type": "string",
+          "format": "email"
+        },
+        "example": "sam@example.com"
+      },
+      "CustomerLookup": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "User ObjectId or username. Values accepted by the MongoDB ObjectId parser take precedence over username lookup, including 24-character hex IDs and 12-byte strings. Use the user ObjectId for usernames with that shape.",
+        "schema": {
+          "type": "string"
+        },
+        "example": "507f1f77bcf86cd799439011"
+      },
+      "ConnectionId": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "MongoDB ObjectId of a connection on the authenticated customer record.",
+        "schema": {
+          "$ref": "#/components/schemas/ObjectId"
+        },
+        "example": "507f1f77bcf86cd799439014"
+      }
+    },
+    "responses": {
+      "Unauthorized": {
+        "description": "Missing authentication token.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/AuthError"
+            }
+          }
+        }
+      },
+      "InvalidToken": {
+        "description": "Invalid authentication token, or the token’s account no longer exists.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/AuthError"
+            }
+          }
+        }
+      },
+      "SuperUserRequired": {
+        "description": "The account must be an administrator and match the configured superuser.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "ServerError": {
+        "description": "The operation could not be completed.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "InvalidInput": {
+        "description": "JSON body failed validation, or the operation could not be completed.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "ObjectId": {
+        "type": "string",
+        "pattern": "^[a-fA-F0-9]{24}$",
+        "example": "507f1f77bcf86cd799439011"
+      },
+      "Success": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "example": {
+          "status": "OK"
+        }
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "description": "Optional detail or validation message."
+          }
+        },
+        "required": [
+          "message"
+        ]
+      },
+      "AuthError": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "required": [
+          "message",
+          "error"
+        ]
+      },
+      "LoginInput": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "Email address on the account.",
+            "format": "email"
+          },
+          "password": {
+            "type": "string",
+            "description": "Account password.",
+            "format": "password"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ],
+        "example": {
+          "email": "sam@example.com",
+          "password": "example-password"
+        },
+        "additionalProperties": false
+      },
+      "RegisterInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Display name.",
+            "minLength": 1
+          },
+          "email": {
+            "type": "string",
+            "description": "Email address on the account.",
+            "format": "email"
+          },
+          "password": {
+            "type": "string",
+            "description": "Account password.",
+            "format": "password",
+            "minLength": 5
+          }
+        },
+        "required": [
+          "name",
+          "email",
+          "password"
+        ],
+        "example": {
+          "name": "Sam Lee",
+          "email": "sam@example.com",
+          "password": "example-password"
+        },
+        "additionalProperties": false
+      },
+      "ResetRequestInput": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "Email address on the account.",
+            "format": "email"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "example": {
+          "email": "sam@example.com"
+        },
+        "additionalProperties": false
+      },
+      "ResetInput": {
+        "type": "object",
+        "properties": {
+          "validationToken": {
+            "type": "string",
+            "description": "Token from the reset email link."
+          },
+          "newPassword": {
+            "type": "string",
+            "description": "New password, at least 5 characters after trimming.",
+            "format": "password",
+            "minLength": 5
+          }
+        },
+        "required": [
+          "validationToken",
+          "newPassword"
+        ],
+        "example": {
+          "validationToken": "<reset-token>",
+          "newPassword": "new-example-password"
+        },
+        "additionalProperties": false
+      },
+      "VerifyTokenInput": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "JWT from login or registration."
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "example": {
+          "token": "<jwt>"
+        }
+      },
+      "ChangePasswordInput": {
+        "type": "object",
+        "properties": {
+          "old": {
+            "type": "string",
+            "description": "Current password.",
+            "format": "password"
+          },
+          "new": {
+            "type": "string",
+            "description": "New password, different from the current password.",
+            "format": "password"
+          }
+        },
+        "required": [
+          "old",
+          "new"
+        ],
+        "example": {
+          "old": "example-password",
+          "new": "new-example-password"
+        }
+      },
+      "ProfileInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Display name without leading or trailing whitespace.",
+            "pattern": "^\\S.*\\S$|^\\S$"
+          },
+          "username": {
+            "type": "string",
+            "description": "Unique username without leading or trailing whitespace. Stored in lowercase.",
+            "pattern": "^\\S.*\\S$|^\\S$"
+          },
+          "profileImage": {
+            "type": "string",
+            "description": "Base64 image or image data URL. Stored and returned as an image/png data URL."
+          }
+        },
+        "example": {
+          "name": "Sam Lee",
+          "username": "samlee"
+        },
+        "additionalProperties": false
+      },
+      "UserSummary": {
+        "type": "object",
+        "properties": {
+          "_id": {
+            "$ref": "#/components/schemas/ObjectId"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "isAdmin": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "_id",
+          "name",
+          "email",
+          "isAdmin"
+        ],
+        "example": {
+          "_id": "507f1f77bcf86cd799439011",
+          "name": "Sam Lee",
+          "email": "sam@example.com",
+          "isAdmin": false
+        }
+      },
+      "RegisteredUser": {
+        "type": "object",
+        "properties": {
+          "_id": {
+            "$ref": "#/components/schemas/ObjectId"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "isAdmin": {
+            "type": "boolean"
+          },
+          "token": {
+            "type": "string",
+            "description": "JWT for the new account."
+          }
+        },
+        "required": [
+          "_id",
+          "name",
+          "email",
+          "isAdmin",
+          "token"
+        ],
+        "example": {
+          "_id": "507f1f77bcf86cd799439011",
+          "name": "Sam Lee",
+          "email": "sam@example.com",
+          "isAdmin": false,
+          "token": "<jwt>"
+        }
+      },
+      "LoginResult": {
+        "type": "object",
+        "properties": {
+          "secureToken": {
+            "type": "string",
+            "description": "JWT for authenticated requests."
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserSummary"
+          }
+        },
+        "required": [
+          "secureToken",
+          "user"
+        ],
+        "example": {
+          "secureToken": "<jwt>",
+          "user": {
+            "_id": "507f1f77bcf86cd799439011",
+            "name": "Sam Lee",
+            "email": "sam@example.com",
+            "isAdmin": false
+          }
+        }
+      },
+      "VerifiedToken": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK"
+            ]
+          },
+          "user": {
+            "type": "object",
+            "properties": {
+              "_id": {
+                "$ref": "#/components/schemas/ObjectId"
+              },
+              "name": {
+                "type": "string"
+              },
+              "email": {
+                "type": "string",
+                "format": "email"
+              },
+              "isAdmin": {
+                "type": "boolean"
+              },
+              "username": {
+                "type": "string"
+              },
+              "profileImage": {
+                "type": "string",
+                "description": "Image data URL, or null when the profile has no image.",
+                "nullable": true
+              }
+            },
+            "required": [
+              "_id",
+              "profileImage"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "user"
+        ],
+        "example": {
+          "status": "OK",
+          "user": {
+            "_id": "507f1f77bcf86cd799439011",
+            "name": "Sam Lee",
+            "email": "sam@example.com",
+            "isAdmin": false,
+            "username": "samlee",
+            "profileImage": null
+          }
+        }
+      },
+      "AdminStatus": {
+        "type": "object",
+        "properties": {
+          "isAdmin": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "isAdmin"
+        ],
+        "example": {
+          "isAdmin": false
+        }
+      },
+      "AdminRequest": {
+        "type": "object",
+        "properties": {
+          "_id": {
+            "$ref": "#/components/schemas/ObjectId"
+          },
+          "requesterEmailId": {
+            "type": "string",
+            "format": "email"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "requesterEmailId"
+        ],
+        "example": {
+          "requesterEmailId": "sam@example.com",
+          "timestamp": "2026-01-15T12:00:00.000Z"
+        }
+      },
+      "AdminUserRecord": {
+        "type": "object",
+        "properties": {
+          "_id": {
+            "$ref": "#/components/schemas/ObjectId"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "isAdmin": {
+            "type": "boolean"
+          },
+          "username": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string",
+            "description": "Stored password hash. Treat this response as sensitive."
+          },
+          "requests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminRequest"
+            }
+          },
+          "reset_token": {
+            "type": "object",
+            "properties": {
+              "expires_at": {
+                "type": "string",
+                "nullable": true
+              }
+            }
+          },
+          "profileImage": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "description": "Serialized image bytes."
+              },
+              "contentType": {
+                "type": "string"
+              }
+            }
+          },
+          "__v": {
+            "type": "integer",
+            "description": "Document revision field."
+          }
+        },
+        "required": [
+          "_id"
+        ],
+        "example": {
+          "_id": "507f1f77bcf86cd799439011",
+          "name": "Sam Lee",
+          "email": "sam@example.com",
+          "isAdmin": false,
+          "username": "samlee",
+          "__v": 0
+        }
+      },
+      "GenreInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Genre name, 3–50 characters.",
+            "minLength": 3,
+            "maxLength": 50
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "example": {
+          "name": "Adventure"
+        },
+        "additionalProperties": false
+      },
+      "Genre": {
+        "type": "object",
+        "properties": {
+          "_id": {
+            "$ref": "#/components/schemas/ObjectId"
+          },
+          "name": {
+            "type": "string"
+          },
+          "author": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ObjectId"
+              }
+            ],
+            "description": "Author ID. Older entries may omit this field."
+          },
+          "__v": {
+            "type": "integer",
+            "description": "Document revision field."
+          }
+        },
+        "required": [
+          "_id",
+          "name"
+        ],
+        "example": {
+          "_id": "507f1f77bcf86cd799439012",
+          "name": "Adventure",
+          "author": "507f1f77bcf86cd799439011",
+          "__v": 0
+        }
+      },
+      "GenreWithAuthor": {
+        "type": "object",
+        "properties": {
+          "_id": {
+            "$ref": "#/components/schemas/ObjectId"
+          },
+          "name": {
+            "type": "string"
+          },
+          "authorId": {
+            "$ref": "#/components/schemas/ObjectId"
+          },
+          "authorEmail": {
+            "type": "string",
+            "format": "email"
+          },
+          "authorName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "_id",
+          "name",
+          "authorId"
+        ],
+        "example": {
+          "_id": "507f1f77bcf86cd799439012",
+          "name": "Adventure",
+          "authorId": "507f1f77bcf86cd799439011",
+          "authorName": "Sam Lee",
+          "authorEmail": "sam@example.com"
+        }
+      },
+      "GenreDeleteResult": {
+        "type": "object",
+        "properties": {
+          "response": {
+            "$ref": "#/components/schemas/Genre"
+          }
+        },
+        "required": [
+          "response"
+        ],
+        "example": {
+          "response": {
+            "_id": "507f1f77bcf86cd799439012",
+            "name": "Adventure",
+            "author": "507f1f77bcf86cd799439011",
+            "__v": 0
+          }
+        }
+      },
+      "ConnectionAddInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Connection name, 5–50 characters after trimming.",
+            "minLength": 5,
+            "maxLength": 50
+          },
+          "description": {
+            "type": "string",
+            "description": "Optional description.",
+            "minLength": 1
+          },
+          "url": {
+            "type": "string",
+            "description": "Absolute URI.",
+            "format": "uri"
+          },
+          "iconName": {
+            "type": "string",
+            "description": "Optional icon identifier.",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "name",
+          "url"
+        ],
+        "example": {
+          "name": "Movie list",
+          "url": "https://example.com/movies",
+          "iconName": "film"
+        },
+        "additionalProperties": false
+      },
+      "ConnectionEditInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Connection name, 5–50 characters after trimming.",
+            "minLength": 5,
+            "maxLength": 50
+          },
+          "description": {
+            "type": "string",
+            "description": "Optional description.",
+            "minLength": 1
+          },
+          "url": {
+            "type": "string",
+            "description": "Absolute URI.",
+            "format": "uri"
+          },
+          "iconName": {
+            "type": "string",
+            "description": "Optional icon identifier.",
+            "minLength": 1
+          }
+        },
+        "example": {
+          "name": "Updated movie list",
+          "url": "https://example.com/movies"
+        },
+        "additionalProperties": false
+      },
+      "Connection": {
+        "type": "object",
+        "properties": {
+          "_id": {
+            "$ref": "#/components/schemas/ObjectId"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "iconName": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "_id",
+          "name",
+          "url"
+        ],
+        "example": {
+          "_id": "507f1f77bcf86cd799439014",
+          "name": "Movie list",
+          "url": "https://example.com/movies",
+          "iconName": "film",
+          "description": "",
+          "createdAt": "2026-01-15T12:00:00.000Z",
+          "updatedAt": "2026-01-15T12:00:00.000Z"
+        }
+      },
+      "CustomerFields": {
+        "type": "object",
+        "properties": {
+          "_id": {
+            "$ref": "#/components/schemas/ObjectId"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "isGold": {
+            "type": "boolean"
+          },
+          "connections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Connection"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "__v": {
+            "type": "integer",
+            "description": "Document revision field."
+          }
+        },
+        "required": [
+          "_id",
+          "name",
+          "connections"
+        ]
+      },
+      "Customer": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CustomerFields"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "userId": {
+                "$ref": "#/components/schemas/ObjectId"
+              }
+            },
+            "required": [
+              "userId"
+            ]
+          }
+        ],
+        "example": {
+          "_id": "507f1f77bcf86cd799439013",
+          "userId": "507f1f77bcf86cd799439011",
+          "name": "Sam Lee",
+          "isGold": false,
+          "connections": [
+            {
+              "_id": "507f1f77bcf86cd799439014",
+              "name": "Movie list",
+              "url": "https://example.com/movies",
+              "iconName": "film",
+              "description": "",
+              "createdAt": "2026-01-15T12:00:00.000Z",
+              "updatedAt": "2026-01-15T12:00:00.000Z"
+            }
+          ],
+          "createdAt": "2026-01-15T12:00:00.000Z",
+          "updatedAt": "2026-01-15T12:00:00.000Z",
+          "__v": 0
+        }
+      },
+      "PublicCustomer": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CustomerFields"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "userId": {
+                "type": "object",
+                "properties": {
+                  "_id": {
+                    "$ref": "#/components/schemas/ObjectId"
+                  },
+                  "profileImage": {
+                    "type": "string",
+                    "description": "Profile image data URL, or null when absent.",
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "_id",
+                  "profileImage"
+                ],
+                "nullable": true
+              }
+            },
+            "required": [
+              "userId"
+            ]
+          }
+        ],
+        "example": {
+          "_id": "507f1f77bcf86cd799439013",
+          "userId": {
+            "_id": "507f1f77bcf86cd799439011",
+            "profileImage": null
+          },
+          "name": "Sam Lee",
+          "isGold": false,
+          "connections": [
+            {
+              "_id": "507f1f77bcf86cd799439014",
+              "name": "Movie list",
+              "url": "https://example.com/movies",
+              "iconName": "film",
+              "description": "",
+              "createdAt": "2026-01-15T12:00:00.000Z",
+              "updatedAt": "2026-01-15T12:00:00.000Z"
+            }
+          ],
+          "createdAt": "2026-01-15T12:00:00.000Z",
+          "updatedAt": "2026-01-15T12:00:00.000Z",
+          "__v": 0
+        }
+      }
+    }
+  }
+}

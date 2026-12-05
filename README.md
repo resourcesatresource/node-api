@@ -1,5 +1,9 @@
 # node-api
 
+## API reference
+
+Browse the [live API reference](https://137.23.58.36/) or import the [OpenAPI specification](https://137.23.58.36/openapi.json) into Postman or another OpenAPI client. The reference is rendered from [openapi.json](openapi.json), which also documents request and response schemas, authentication, and status codes.
+
 ## Oracle Cloud deployment
 
 Use a verified Node.js 22 build for the VM's architecture, with `node` available at `/usr/local/bin/node`. Create a `node-api` system user and group. Extract the archive of the release commit into `/opt/node-api/releases/<commit>` and run `npm ci --omit=dev` in that directory as an unprivileged user. Point `/opt/node-api/current` at the installed release and install `deploy/oci/node-api.service` in `/etc/systemd/system`.
