@@ -1,9 +1,9 @@
 server {
     listen 443 ssl;
-    server_name __PUBLIC_IPV4__;
+    server_name __PUBLIC_HOST__;
 
-    ssl_certificate /etc/letsencrypt/live/__PUBLIC_IPV4__/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/__PUBLIC_IPV4__/privkey.pem;
+    ssl_certificate /etc/letsencrypt/live/__CERTIFICATE_NAME__/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/__CERTIFICATE_NAME__/privkey.pem;
     ssl_protocols TLSv1.2 TLSv1.3;
 
     location / {

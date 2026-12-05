@@ -7,7 +7,7 @@
   },
   "servers": [
     {
-      "url": "https://137.23.58.36",
+      "url": "https://137-23-58-36.sslip.io",
       "description": "Oracle Cloud production API"
     }
   ],

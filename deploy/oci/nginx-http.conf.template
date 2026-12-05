@@ -1,6 +1,6 @@
 server {
     listen 80;
-    server_name __PUBLIC_IPV4__;
+    server_name __PUBLIC_HOST__;
 
     location ^~ /.well-known/acme-challenge/ {
         root /var/www/letsencrypt;
@@ -8,6 +8,6 @@ server {
     }
 
     location / {
-        return 308 https://__PUBLIC_IPV4__$request_uri;
+        return 308 https://__PUBLIC_HOST__$request_uri;
     }
 }
