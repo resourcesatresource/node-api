@@ -22,9 +22,11 @@ async function start() {
     connection.catch((error) => console.error("Connection failed", error));
   }
 
+  app.set("trust proxy", 1);
+
   initServices();
-  initRoute(app);
   initProductionSetup(app);
+  initRoute(app);
   initDocumentation(app);
 
   app.all("*", (req, res) => {
