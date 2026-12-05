@@ -6,6 +6,7 @@ const { constructObjectId } = require("../../utils/db");
 const {
   patchConnectionSchema,
   patchEditConnectionSchema,
+  patchCustomerProfileSchema,
 } = require("../../validators/customers");
 const { validateInputFields, validateObjectId } = require("../../validators/");
 const { throwError } = require("../../utils/errors");
@@ -94,6 +95,18 @@ const postCustomerHandler = async (req, res) => {
   });
 
   return res.send(user).end();
+};
+
+const patchCustomerProfileHandler = async (req, res) => {
+  validateInputFields(patchCustomerProfileSchema, req.body);
+
+  const customer = await update(Customer, { userId: req.user._id }, {
+    $set: { bio: req.body.bio, updatedAt: new Date() },
+  });
+  if (!customer) {
+    throwError(ErrorKind.noRecordsFound);
+  }
+  return res.json({ bio: customer.bio }).end();
 };
 
 const patchConnectionHandler = async (req, res) => {
@@ -196,4 +209,5 @@ module.exports = {
   postCustomerHandler,
   deleteConnectionHandler,
   patchEditConnectionHandler,
+  patchCustomerProfileHandler,
 };

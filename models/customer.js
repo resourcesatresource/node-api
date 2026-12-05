@@ -10,6 +10,11 @@ const customerSchema = new mongoose.Schema({
     type: String,
     required: true,
   },
+  bio: {
+    type: String,
+    default: "",
+    maxlength: 500,
+  },
   phone: {
     type: String,
     required: false,
