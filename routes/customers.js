@@ -8,6 +8,7 @@ const {
   postCustomerHandler,
   deleteConnectionHandler,
   patchEditConnectionHandler,
+  patchCustomerProfileHandler,
 } = require("../controller/customers");
 const { asyncWrapper } = require("../utils");
 const { AdminAccessLevel } = require("../constants/enum");
@@ -21,6 +22,8 @@ router.get(
 );
 
 router.post("/", auth(), asyncWrapper(postCustomerHandler));
+
+router.patch("/me", auth(), asyncWrapper(patchCustomerProfileHandler));
 
 router.get("/:id", asyncWrapper(getCustomerDetailsHandler));
 

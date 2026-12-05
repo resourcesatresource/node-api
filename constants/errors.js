@@ -2,6 +2,7 @@ const HttpStatusCodes = require("./https");
 
 const ErrorKind = {
   unRecognized: "unRecognized",
+  badRequest: "badRequest",
   unableToInsertData: "unableToInsertData",
   unableToAccessData: "unableToAccessData",
   unableToDeleteData: "unableToDeleteData",
@@ -32,6 +33,10 @@ const ErrorKind = {
 };
 
 const ERROR_TYPE = {
+  [ErrorKind.badRequest]: {
+    code: HttpStatusCodes.BAD_REQUEST,
+    message: "Invalid request.",
+  },
   [ErrorKind.unRecognized]: {
     code: HttpStatusCodes.INTERNAL_SERVER_ERROR,
     message: "Something went wrong!",
