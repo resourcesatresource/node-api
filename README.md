@@ -1,5 +1,33 @@
 # node-api
 
+## API reference
+
+Browse the [live API reference](https://137-23-58-36.sslip.io/) or import the [OpenAPI specification](https://137-23-58-36.sslip.io/openapi.json) into Postman or another OpenAPI client. The reference is rendered from [openapi.json](openapi.json), which also documents request and response schemas, authentication, and status codes.
+
+## Oracle Cloud deployment
+
+Use a verified Node.js 22 build for the VM's architecture, with `node` available at `/usr/local/bin/node`. Create a `node-api` system user and group. Extract the archive of the release commit into `/opt/node-api/releases/<commit>` and run `npm ci --omit=dev` in that directory as an unprivileged user. Point `/opt/node-api/current` at the installed release and install `deploy/oci/node-api.service` in `/etc/systemd/system`.
+
+Create `/etc/node-api.env` owned by `root:root` with mode `0600`. Set `NODE_ENV=production`, `HOST=127.0.0.1`, and `PORT=3000`. Supply `PRODUCTION_DB_URL`, `PRIVATE_JWT_KEY`, `PROJECT_SUPER_USER`, `NODE_MAILER_EMAIL_USER`, and `NODE_MAILER_EMAIL_PASS` from the production service. If the database uses an IP access list, add the VM's reserved IPv4 as a `/32`. Run `sudo systemctl daemon-reload` and `sudo systemctl enable --now node-api`.
+
+Allow TCP `80` and `443` in OCI and the host firewall. Restrict TCP `22` on both firewalls to your public IPv4 and keep TCP `3000` private. The public API hostname `137-23-58-36.sslip.io` resolves to the VM's reserved IPv4. Render `deploy/oci/nginx-http.conf.template` with the hostname in `__PUBLIC_HOST__`, install it in `/etc/nginx/conf.d/node-api-host-http.conf`, then create `/var/www/letsencrypt/.well-known/acme-challenge`, run `sudo nginx -t`, and reload Nginx.
+
+With Certbot 5.4 or newer, set `public_host` to the API hostname and `public_ip` to the reserved IPv4. Request the short-lived certificate for both identifiers. Add `--dry-run` to test the challenge before issuing it.
+
+```sh
+sudo certbot certonly --webroot --webroot-path /var/www/letsencrypt \
+  --preferred-profile shortlived --cert-name "$public_host" \
+  -d "$public_host" --ip-address "$public_ip"
+```
+
+Render `deploy/oci/nginx-https.conf.template` with the hostname in `__PUBLIC_HOST__` and the Certbot lineage name in `__CERTIFICATE_NAME__`. Install it in `/etc/nginx/conf.d/node-api-host-https.conf`, then validate and reload Nginx. Install `deploy/oci/reload-nginx` at `/etc/letsencrypt/renewal-hooks/deploy/reload-nginx` with mode `0755`. Confirm Certbot's renewal timer is active and run `sudo certbot renew --dry-run --run-deploy-hooks`.
+
+### Releases
+
+Pushes publish source to GitHub. OCI releases run over SSH. Archive the selected Git commit, upload and extract it into `/opt/node-api/releases/<commit>`, and install its locked production dependencies. Point `/opt/node-api/current` to the new release and run `sudo systemctl restart node-api`. Verify `/health-check` and `/api/genres` over public HTTPS. To roll back, point `current` to the previous release and restart `node-api` again. The tag-triggered CircleCI workflow sends its deploy hook to Render.
+
+Netlify builds the API base URL into each frontend. Set the Movies Genres production `VITE_REACT_APP_BASE_URL` to `https://137-23-58-36.sslip.io` and ConnectWM production `REACT_APP_API_BASE_URL` to `https://137-23-58-36.sslip.io/api/`, then rebuild the affected site. Test login and a read request after a client cutover. The hostname also works in browsers that reject direct IP connections.
+
 ## [0.0.26]
 
 - [Feature]: Add route for deleting customer's connection. (#17)

@@ -1,31 +1,45 @@
 const { ErrorKind } = require("../../constants/errors");
 const { Genre, deleteById, getById } = require("../../models/genre");
-const { getById: getUserById } = require("../../models/user");
+const { User } = require("../../models/user");
 const { throwError } = require("../../utils/errors");
 const { validateInputFields, validateObjectId } = require("../../validators");
 const { postSchema } = require("../../validators/genres");
 
 const getGenresHandler = async (_, res) => {
-  const response = await Genre.find();
-  const populatedGenreWithAuthorDetails = [];
+  const genres = await Genre.find();
+  const authorIds = [
+    ...new Set(
+      genres.map((genre) => genre?.author?.toString()).filter(Boolean)
+    ),
+  ];
 
-  for (const genre of response) {
-    if (genre?.author) {
-      const { name: authorName, email: authorEmail } = await getUserById(
-        genre?.author
-      );
+  const authors = authorIds.length
+    ? await User.find({ _id: { $in: authorIds } })
+        .select("name email")
+        .lean()
+    : [];
+  const authorsById = new Map(
+    authors.map((author) => [author._id.toString(), author])
+  );
 
-      populatedGenreWithAuthorDetails.push({
-        _id: genre._id,
-        name: genre?.name,
-        authorId: genre.author,
-        authorEmail,
-        authorName,
-      });
-    } else {
-      populatedGenreWithAuthorDetails.push(genre);
+  const populatedGenreWithAuthorDetails = genres.map((genre) => {
+    if (!genre?.author) {
+      return genre;
     }
-  }
+
+    const author = authorsById.get(genre.author.toString());
+    if (!author) {
+      return genre;
+    }
+
+    return {
+      _id: genre._id,
+      name: genre?.name,
+      authorId: genre.author,
+      authorEmail: author.email,
+      authorName: author.name,
+    };
+  });
 
   return res.json(populatedGenreWithAuthorDetails).end();
 };
