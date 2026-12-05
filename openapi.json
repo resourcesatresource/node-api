@@ -1149,7 +1149,7 @@
         ],
         "operationId": "getPublicCustomer",
         "summary": "Look up a public customer profile",
-        "description": "Look up by user ID or username. Returns matching customer records as an array, with the user ID and profile image populated in userId.",
+        "description": "Look up by user ID or username. Returns matching customer records as an array, with the user ID, username, and profile image populated in userId.",
         "x-access": "Public",
         "responses": {
           "200": {
@@ -2333,6 +2333,10 @@
                 "properties": {
                   "_id": {
                     "$ref": "#/components/schemas/ObjectId"
+                  },
+                  "username": {
+                    "type": "string",
+                    "description": "Public username, when set."
                   },
                   "profileImage": {
                     "type": "string",
