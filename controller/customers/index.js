@@ -45,7 +45,7 @@ const getCustomerDetailsHandler = async (req, res) => {
 
   const user = await find(Customer, searchPayload).populate({
     path: "userId",
-    select: "profileImage",
+    select: "profileImage username",
   });
 
   if (isEmpty(user)) {
