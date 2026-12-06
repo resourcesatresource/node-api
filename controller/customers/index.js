@@ -13,6 +13,7 @@ const { throwError } = require("../../utils/errors");
 const { ErrorKind } = require("../../constants/errors");
 const { checkIfConnectionExists } = require("./helpers");
 const { User } = require("../../models/user");
+const { serializeProfileImage } = require("../../utils/profileImage");
 
 const getCustomersHandler = async (_, res) => {
   const user = await find(Customer);
@@ -54,24 +55,10 @@ const getCustomerDetailsHandler = async (req, res) => {
 
   const response = user.map((customer) => {
     const customerObj = customer.toObject();
-    const imageData = customerObj?.userId?.profileImage?.data;
-    const contentType = customerObj?.userId?.profileImage?.contentType;
-    let base64Image = null;
-
-    if (imageData) {
-      if (Buffer.isBuffer(imageData)) {
-        base64Image = imageData.toString("base64");
-      } else if (imageData?.type === "Buffer" && Array.isArray(imageData.data)) {
-        base64Image = Buffer.from(imageData.data).toString("base64");
-      } else if (imageData?.buffer && Buffer.isBuffer(imageData.buffer)) {
-        base64Image = imageData.buffer.toString("base64");
-      }
-    }
-
     if (customerObj?.userId) {
-      customerObj.userId.profileImage = base64Image
-        ? `data:${contentType};base64,${base64Image}`
-        : null;
+      customerObj.userId.profileImage = serializeProfileImage(
+        customerObj.userId.profileImage,
+      );
     }
 
     return customerObj;
