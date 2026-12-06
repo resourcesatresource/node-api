@@ -10,6 +10,10 @@ After [one-time OCI setup](DEPLOYMENT.md#set-up-github-deployments-on-oci), merg
 
 See the [deployment runbook](DEPLOYMENT.md) for manual recovery, rollback, both Netlify apps, MongoDB, email, and the Render fallback.
 
+### Coordinating account and profile updates
+
+Deploy the API and both updated frontends together. The API must be deployed first because both clients use its reset verification and link-order endpoints. Between API and frontend deployments, the existing reset screens cannot verify new reset links, and the old clients cannot explicitly clear optional link fields. Previously issued reset links no longer work and must be requested again. Previously issued login tokens remain valid until they expire; tokens without an expiry remain valid until separately revoked or the signing key is rotated. Newly issued login tokens expire after seven days. Existing non-HTTP(S) connections should be reviewed before rollout; newly created or edited URLs must use HTTP or HTTPS.
+
 ### Repair duplicate customer records
 
 Customer records must be unique per user. Before rolling out this fix, deploy the new code while application writes are stopped, back up the database, and run the reconciliation command against the intended database (set `NODE_ENV=production` for the production database):

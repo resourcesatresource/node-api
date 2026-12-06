@@ -193,23 +193,17 @@ const patchEditConnectionHandler = async (req, res) => {
 
   const { _id: userId } = req.user;
 
-  const { name, description = "", url, iconName = "" } = req.body;
+  const fields = { "connections.$.updatedAt": new Date() };
+  for (const field of ["name", "description", "url", "iconName"]) {
+    if (Object.prototype.hasOwnProperty.call(req.body, field)) {
+      fields[`connections.$.${field}`] = req.body[field];
+    }
+  }
 
   const response = await update(
     Customer,
-    {
-      userId,
-      "connections._id": constructObjectId(id),
-    },
-    {
-      $set: {
-        "connections.$.name": name,
-        "connections.$.description": description,
-        "connections.$.url": url,
-        "connections.$.iconName": iconName,
-        "connections.$.updatedAt": new Date(),
-      },
-    },
+    { userId, "connections._id": constructObjectId(id) },
+    { $set: fields },
   );
 
   if (isEmpty(response)) {
@@ -219,10 +213,32 @@ const patchEditConnectionHandler = async (req, res) => {
   return res.json(response).end();
 };
 
+const patchConnectionOrderHandler = async (req, res) => {
+  const ids = req.body?.connectionIds;
+  if (!Array.isArray(ids) || ids.some((id) => typeof id !== "string" || !validateObjectId(id, false)) || new Set(ids).size !== ids.length) {
+    return res.status(400).json({ message: "Provide unique connection IDs." });
+  }
+  const customer = await Customer.findOne({ userId: req.user._id }).lean();
+  if (!customer) return res.status(404).json({ message: "Profile not found." });
+  const connections = customer.connections || [];
+  const byId = new Map(connections.map((connection) => [String(connection._id), connection]));
+  if (ids.length !== connections.length || ids.some((id) => !byId.has(id))) {
+    return res.status(409).json({ message: "Your links changed. Refresh and try again." });
+  }
+  const updated = await Customer.findOneAndUpdate(
+    { _id: customer._id, connections },
+    { $set: { connections: ids.map((id) => byId.get(id)), updatedAt: new Date() } },
+    { returnDocument: "after" },
+  );
+  if (!updated) return res.status(409).json({ message: "Your links changed. Refresh and try again." });
+  return res.json(updated);
+};
+
 module.exports = {
   getCustomerDetailsHandler,
   getCustomersHandler,
   patchConnectionHandler,
+  patchConnectionOrderHandler,
   postCustomerHandler,
   deleteConnectionHandler,
   patchEditConnectionHandler,

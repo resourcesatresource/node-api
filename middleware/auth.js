@@ -25,7 +25,8 @@ function auth(configs = { viaBody: false }) {
         .end();
     }
 
-    const { code, message } = getErrorDetails(ErrorKind.invalidCredentials);
+    const { message } = getErrorDetails(ErrorKind.invalidCredentials);
+    const code = 401;
 
     try {
       const decoded = jwt.verify(token, config.get("jwtprivatekey"));

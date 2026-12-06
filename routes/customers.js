@@ -3,6 +3,7 @@ const express = require("express");
 const { admin, auth } = require("../middleware");
 const {
   patchConnectionHandler,
+  patchConnectionOrderHandler,
   getCustomersHandler,
   getCustomerDetailsHandler,
   postCustomerHandler,
@@ -28,6 +29,7 @@ router.patch("/me", auth(), asyncWrapper(patchCustomerProfileHandler));
 router.get("/:id", asyncWrapper(getCustomerDetailsHandler));
 
 router.patch("/connections", auth(), asyncWrapper(patchConnectionHandler));
+router.patch("/connections/order", auth(), asyncWrapper(patchConnectionOrderHandler));
 
 router.delete(
   "/connections/:id",

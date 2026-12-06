@@ -1,8 +1,8 @@
 const express = require("express");
-const config = require("config");
+const crypto = require("crypto");
 const { pick } = require("lodash");
 
-const { User, getByEmail, update: updateUser } = require("../models/user");
+const { User, getByEmail } = require("../models/user");
 const { validateInputFields } = require("../validators");
 const {
   postUserAuthenticationSchema,
@@ -14,12 +14,10 @@ const { compareHash, generateHash } = require("../services/bcrypt");
 const { sendEmail } = require("../services/nodemailer");
 const { throwError } = require("../utils/errors");
 const { ErrorKind } = require("../constants/errors");
-const { getVerifiedAndDecodeTokenDetails } = require("../services/jwt");
 const { postVerifyAuthTokenHandler } = require("../controller/authentications");
 const { auth } = require("../middleware");
-const { CUSTOM_RESPONSE_STATUS, TIME_FACTOR } = require("../constants");
+const { CUSTOM_RESPONSE_STATUS } = require("../constants");
 const {
-  isResetTokenExpired,
   getResetEmailContent,
 } = require("../controller/authentications/helpers");
 
@@ -63,30 +61,23 @@ router.post(
       throwError(ErrorKind.userWithEmailNotExists);
     }
 
-    if (user?.reset_token?.expires_at) {
-      if (!isResetTokenExpired(user?.reset_token?.expires_at)) {
-        throwError(ErrorKind.resetTokenAlreadyExists);
-      }
-    }
-
-    const resetToken = user.generateAuthToken({ expiresIn: "1h" });
-    const { subject, text } = getResetEmailContent(resetToken, client);
-
-    await sendEmail(email, subject, text);
-
-    const newTokenExpiresAt = new Date();
-    newTokenExpiresAt.setTime(
-      newTokenExpiresAt.getTime() +
-        TIME_FACTOR.MINUTES_IN_AN_HOUR *
-          TIME_FACTOR.SECONDS_IN_AN_HOUR *
-          TIME_FACTOR.MILLISECONDS_IN_A_SECOND
+    const resetToken = crypto.randomBytes(32).toString("hex");
+    const tokenHash = crypto.createHash("sha256").update(resetToken).digest("hex");
+    const now = new Date();
+    const validUntil = new Date(now.getTime() + 60 * 60 * 1000);
+    const reserved = await User.findOneAndUpdate(
+      { _id: user._id, $or: [{ "reset_token.valid_until": { $exists: false } }, { "reset_token.valid_until": null }, { "reset_token.valid_until": { $lte: now } }] },
+      { $set: { "reset_token.token_hash": tokenHash, "reset_token.valid_until": validUntil } },
+      { returnDocument: "after" },
     );
-
-    await updateUser(email, {
-      reset_token: {
-        expires_at: newTokenExpiresAt,
-      },
-    });
+    if (!reserved) throwError(ErrorKind.resetTokenAlreadyExists);
+    const { subject, text } = getResetEmailContent(resetToken, client);
+    try {
+      await sendEmail(email, subject, text);
+    } catch (error) {
+      await User.updateOne({ _id: user._id, "reset_token.token_hash": tokenHash }, { $unset: { "reset_token.token_hash": "", "reset_token.valid_until": "" } });
+      throw error;
+    }
 
     return res
       .json({
@@ -96,41 +87,30 @@ router.post(
   })
 );
 
-router.post(
-  "/reset-password",
-  asyncWrapper(async (req, res) => {
-    validateInputFields(postUserResetPasswordSchema, req.body);
+const resetTokenFilter = (token) => {
+  if (typeof token !== "string" || !/^[a-f0-9]{64}$/.test(token)) return null;
+  return { "reset_token.token_hash": crypto.createHash("sha256").update(token).digest("hex"), "reset_token.valid_until": { $gt: new Date() } };
+};
 
-    const { validationToken, newPassword } = req.body;
+router.post("/verify-reset-token", asyncWrapper(async (req, res) => {
+  const filter = resetTokenFilter(req.body.token);
+  const user = filter && await User.findOne(filter);
+  if (!user) return res.status(400).json({ message: "This password reset link is invalid or has expired." });
+  return res.json({ status: CUSTOM_RESPONSE_STATUS.OK });
+}));
 
-    const { email } = getVerifiedAndDecodeTokenDetails(validationToken);
-
-    const user = await getByEmail(email);
-
-    if (!user) {
-      throwError(ErrorKind.userWithEmailNotExists);
-    }
-
-    if (!user?.reset_token?.expires_at) {
-      throwError(ErrorKind.resetTokenAlreadyUsed);
-    }
-
-    const hashedNewPassword = await generateHash(newPassword);
-
-    const updatedUser = await updateUser(email, {
-      password: hashedNewPassword,
-      reset_token: {
-        expires_at: null,
-      },
-    });
-
-    if (!updatedUser) {
-      throwError(ErrorKind.unableToUpdateData);
-    }
-
-    return res.json({ status: CUSTOM_RESPONSE_STATUS.OK }).end();
-  })
-);
+router.post("/reset-password", asyncWrapper(async (req, res) => {
+  validateInputFields(postUserResetPasswordSchema, req.body);
+  const filter = resetTokenFilter(req.body.validationToken);
+  if (!filter) return res.status(400).json({ message: "This password reset link is invalid or has expired." });
+  const password = await generateHash(req.body.newPassword);
+  const user = await User.findOneAndUpdate(filter, {
+    $set: { password },
+    $unset: { "reset_token.token_hash": "", "reset_token.valid_until": "", "reset_token.expires_at": "" },
+  }, { returnDocument: "after" });
+  if (!user) return res.status(400).json({ message: "This password reset link is invalid or has expired." });
+  return res.json({ status: CUSTOM_RESPONSE_STATUS.OK });
+}));
 
 router.post(
   "/verify-token",

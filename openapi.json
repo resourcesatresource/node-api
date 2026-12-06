@@ -165,7 +165,7 @@
         ],
         "operationId": "requestPasswordReset",
         "summary": "Request a reset email",
-        "description": "Sends a reset link to the account email. The link contains a token valid for one hour, and the API blocks a second request while a reset is pending.",
+        "description": "Sends a single-use reset secret valid for one hour. It cannot be used to authenticate API requests.",
         "x-access": "Public",
         "requestBody": {
           "required": true,
@@ -228,7 +228,7 @@
         ],
         "operationId": "resetPassword",
         "summary": "Set a new password using the email link",
-        "description": "Pass the link’s token query parameter as validationToken. A successful reset consumes the pending request.",
+        "description": "Pass the link\u2019s token query parameter as validationToken. A successful reset consumes the pending request.",
         "x-access": "Public",
         "requestBody": {
           "required": true,
@@ -252,7 +252,7 @@
             }
           },
           "400": {
-            "description": "The reset request was already used or is no longer pending.",
+            "description": "Invalid, expired, or already used reset link.",
             "content": {
               "application/json": {
                 "schema": {
@@ -263,16 +263,6 @@
           },
           "500": {
             "description": "Unknown account, invalid JSON fields, or the operation could not be completed.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "Invalid or expired reset token.",
             "content": {
               "application/json": {
                 "schema": {
@@ -315,10 +305,8 @@
             }
           },
           "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "502": {
-            "$ref": "#/components/responses/InvalidToken"
+            "$ref": "#/components/responses/Unauthorized",
+            "description": "Missing, invalid or expired session token."
           }
         }
       }
@@ -782,7 +770,7 @@
         ],
         "operationId": "requestAdmin",
         "summary": "Request administrator access",
-        "description": "Adds the authenticated user to the configured superuser’s request list.",
+        "description": "Adds the authenticated user to the configured superuser\u2019s request list.",
         "x-access": "JWT in x-auth-token",
         "security": [
           {
@@ -911,7 +899,7 @@
           "Administration"
         ],
         "operationId": "getAdminStatus",
-        "summary": "Check an account’s administrator status",
+        "summary": "Check an account\u2019s administrator status",
         "x-access": "Public",
         "responses": {
           "200": {
@@ -1100,7 +1088,7 @@
         ],
         "operationId": "createCustomer",
         "summary": "Create your customer record",
-        "description": "Returns the authenticated user’s customer record, creating it if needed. Registration normally creates this record automatically.",
+        "description": "Returns the authenticated user\u2019s customer record, creating it if needed. Registration normally creates this record automatically.",
         "x-access": "JWT in x-auth-token",
         "security": [
           {
@@ -1247,7 +1235,7 @@
         ],
         "operationId": "editConnection",
         "summary": "Edit one of your connections",
-        "description": "Use the ID from connections[]._id. Omitted description and iconName are set to empty strings.",
+        "description": "Updates only supplied fields. Send an empty string to clear description or iconName.",
         "x-access": "JWT in x-auth-token",
         "security": [
           {
@@ -1356,7 +1344,7 @@
         ],
         "operationId": "updateCustomerBio",
         "summary": "Update your public profile bio",
-        "description": "Updates the authenticated customer’s bio. Send an empty string to clear it.",
+        "description": "Updates the authenticated customer\u2019s bio. Send an empty string to clear it.",
         "x-access": "JWT in x-auth-token",
         "security": [
           {
@@ -1448,6 +1436,90 @@
           }
         }
       }
+    },
+    "/api/auth/verify-reset-token": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Verify a password reset link",
+        "operationId": "verifyResetToken",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "token"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "description": "Single-use reset secret from the email."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Reset link is valid"
+          },
+          "400": {
+            "description": "Invalid or expired reset link"
+          }
+        }
+      }
+    },
+    "/api/customers/connections/order": {
+      "patch": {
+        "tags": [
+          "Customers"
+        ],
+        "summary": "Reorder your connections",
+        "operationId": "reorderConnections",
+        "security": [
+          {
+            "JwtHeader": []
+          }
+        ],
+        "description": "Provide every current connection ID exactly once. A concurrent change returns 409; refresh and retry.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "connectionIds"
+                ],
+                "properties": {
+                  "connectionIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "uniqueItems": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated customer"
+          },
+          "400": {
+            "description": "Invalid IDs"
+          },
+          "409": {
+            "description": "Connections changed; refresh and retry"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1514,7 +1586,7 @@
         }
       },
       "InvalidToken": {
-        "description": "Invalid authentication token, or the token’s account no longer exists.",
+        "description": "Invalid authentication token, or the token\u2019s account no longer exists.",
         "content": {
           "application/json": {
             "schema": {
@@ -1902,7 +1974,11 @@
               },
               "role": {
                 "type": "string",
-                "enum": ["user", "admin", "superUser"],
+                "enum": [
+                  "user",
+                  "admin",
+                  "superUser"
+                ],
                 "description": "Current server-derived role; superUser requires administrator status and the configured superuser email."
               },
               "username": {
@@ -2040,7 +2116,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "Genre name, 3–50 characters.",
+            "description": "Genre name, 3\u201350 characters.",
             "minLength": 3,
             "maxLength": 50
           }
@@ -2143,7 +2219,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "Connection name, 5–50 characters after trimming.",
+            "description": "Connection name, 5\u201350 characters after trimming.",
             "minLength": 5,
             "maxLength": 50
           },
@@ -2179,7 +2255,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "Connection name, 5–50 characters after trimming.",
+            "description": "Connection name, 5\u201350 characters after trimming.",
             "minLength": 5,
             "maxLength": 50
           },
