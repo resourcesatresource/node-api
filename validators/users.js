@@ -19,7 +19,7 @@ const postUserSchema = Joi.object({
 const patchUserProfileSchema = Joi.object({
   name: Joi.string().regex(TRIM_REGEX).optional(),
   username: Joi.string().regex(TRIM_REGEX).optional(),
-  profileImage: Joi.string().optional(),
+  profileImage: Joi.string().allow("", null).optional(),
 });
 
 const postUserPasswordResetRequestSchema = Joi.object({

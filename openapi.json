@@ -1764,7 +1764,8 @@
           },
           "profileImage": {
             "type": "string",
-            "description": "Base64 image or image data URL. Stored and returned as an image/png data URL."
+            "nullable": true,
+            "description": "Base64 image or image data URL. Send null or empty string to remove the stored profile image."
           }
         },
         "example": {
@@ -1996,15 +1997,9 @@
             }
           },
           "profileImage": {
-            "type": "object",
-            "properties": {
-              "data": {
-                "description": "Serialized image bytes."
-              },
-              "contentType": {
-                "type": "string"
-              }
-            }
+            "type": "string",
+            "nullable": true,
+            "description": "Image data URL, or null when the user has no profile image."
           },
           "__v": {
             "type": "integer",
