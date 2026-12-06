@@ -1,17 +1,19 @@
 const { isEmpty } = require("lodash");
 
-const { update, find, create, findOne } = require("../../helpers/tables");
+const { update, find, findOne } = require("../../helpers/tables");
 const { Customer } = require("../../models/customer");
 const { constructObjectId } = require("../../utils/db");
 const {
   patchConnectionSchema,
   patchEditConnectionSchema,
+  patchCustomerProfileSchema,
 } = require("../../validators/customers");
 const { validateInputFields, validateObjectId } = require("../../validators/");
 const { throwError } = require("../../utils/errors");
 const { ErrorKind } = require("../../constants/errors");
 const { checkIfConnectionExists } = require("./helpers");
 const { User } = require("../../models/user");
+const { serializeProfileImage } = require("../../utils/profileImage");
 
 const getCustomersHandler = async (_, res) => {
   const user = await find(Customer);
@@ -44,7 +46,7 @@ const getCustomerDetailsHandler = async (req, res) => {
 
   const user = await find(Customer, searchPayload).populate({
     path: "userId",
-    select: "profileImage",
+    select: "profileImage username",
   });
 
   if (isEmpty(user)) {
@@ -53,24 +55,11 @@ const getCustomerDetailsHandler = async (req, res) => {
 
   const response = user.map((customer) => {
     const customerObj = customer.toObject();
-    const imageData = customerObj?.userId?.profileImage?.data;
-    const contentType = customerObj?.userId?.profileImage?.contentType;
-    let base64Image = null;
-
-    if (imageData) {
-      if (Buffer.isBuffer(imageData)) {
-        base64Image = imageData.toString("base64");
-      } else if (imageData?.type === "Buffer" && Array.isArray(imageData.data)) {
-        base64Image = Buffer.from(imageData.data).toString("base64");
-      } else if (imageData?.buffer && Buffer.isBuffer(imageData.buffer)) {
-        base64Image = imageData.buffer.toString("base64");
-      }
-    }
 
     if (customerObj?.userId) {
-      customerObj.userId.profileImage = base64Image
-        ? `data:${contentType};base64,${base64Image}`
-        : null;
+      customerObj.userId.profileImage = serializeProfileImage(
+        customerObj.userId.profileImage,
+      );
     }
 
     return customerObj;
@@ -82,18 +71,32 @@ const getCustomerDetailsHandler = async (req, res) => {
 const postCustomerHandler = async (req, res) => {
   const { _id: userId, name } = req.user;
 
-  let user = await find(Customer, { userId });
-
-  if (!isEmpty(user)) {
-    throwError(ErrorKind.recordAlreadyExists);
+  let customer;
+  try {
+    customer = await Customer.findOneAndUpdate(
+      { userId },
+      { $setOnInsert: { userId, name } },
+      { upsert: true, new: true, setDefaultsOnInsert: true },
+    );
+  } catch (error) {
+    if (error.code !== 11000) throw error;
+    customer = await Customer.findOne({ userId });
+    if (!customer) throw error;
   }
 
-  user = await create(Customer, {
-    userId,
-    name,
-  });
+  return res.send(customer).end();
+};
 
-  return res.send(user).end();
+const patchCustomerProfileHandler = async (req, res) => {
+  validateInputFields(patchCustomerProfileSchema, req.body);
+
+  const customer = await update(Customer, { userId: req.user._id }, {
+    $set: { bio: req.body.bio, updatedAt: new Date() },
+  });
+  if (!customer) {
+    throwError(ErrorKind.noRecordsFound);
+  }
+  return res.json({ bio: customer.bio }).end();
 };
 
 const patchConnectionHandler = async (req, res) => {
@@ -196,4 +199,5 @@ module.exports = {
   postCustomerHandler,
   deleteConnectionHandler,
   patchEditConnectionHandler,
+  patchCustomerProfileHandler,
 };

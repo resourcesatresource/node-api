@@ -1,0 +1,17 @@
+[Unit]
+Description=Node API
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=node-api
+Group=node-api
+WorkingDirectory=/opt/node-api/current
+EnvironmentFile=/etc/node-api.env
+ExecStart=/usr/local/bin/node index.js
+Restart=on-failure
+RestartSec=5s
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

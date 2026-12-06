@@ -18,10 +18,21 @@ const {
 } = require("../../validators/users");
 const { ErrorKind } = require("../../constants/errors");
 const { CUSTOM_RESPONSE_STATUS } = require("../../constants");
+const {
+  parseProfileImageInput,
+  serializeProfileImage,
+} = require("../../utils/profileImage");
+
+const serializeUserProfileImage = (user) => {
+  const userObj =
+    typeof user.toObject === "function" ? user.toObject() : { ...user };
+  userObj.profileImage = serializeProfileImage(userObj.profileImage);
+  return userObj;
+};
 
 const getUserHandler = async (_, res) => {
   const users = await find(User);
-  return res.json(users).end();
+  return res.json((users ?? []).map(serializeUserProfileImage)).end();
 };
 
 const getAdminsHandler = async (req, res) => {
@@ -35,9 +46,9 @@ const getAdminsHandler = async (req, res) => {
 
   const admins = await find(User, { isAdmin: true });
 
-  const response = (admins ?? []).filter(
-    ({ email }) => email !== superUserEmail,
-  );
+  const response = (admins ?? [])
+    .filter(({ email }) => email !== superUserEmail)
+    .map(serializeUserProfileImage);
 
   return res.json(response);
 };
@@ -237,14 +248,10 @@ const patchUserProfileHandler = async (req, res) => {
     user.username = username;
   }
 
-  if (profileImage) {
-    const base64Data = req.body.profileImage.replace(
-      /^data:image\/\w+;base64,/,
-      "",
-    );
-    const imgBuffer = Buffer.from(base64Data, "base64");
-    user.profileImage.data = imgBuffer;
-    user.profileImage.contentType = "image/png";
+  if (profileImage === null || profileImage === "") {
+    user.profileImage = undefined;
+  } else if (profileImage) {
+    user.profileImage = parseProfileImageInput(profileImage);
   }
 
   await user.save();
