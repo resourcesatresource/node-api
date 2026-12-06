@@ -1,5 +1,6 @@
 const { CUSTOM_RESPONSE_STATUS } = require("../../constants");
 const { serializeProfileImage } = require("../../utils/profileImage");
+const { getUserRole } = require("../../utils/roles");
 
 const postVerifyAuthTokenHandler = async (req, res) => {
   const { _id, name, email, isAdmin, username, profileImage } = req.user;
@@ -12,6 +13,7 @@ const postVerifyAuthTokenHandler = async (req, res) => {
       name,
       email,
       isAdmin,
+      role: getUserRole(req.user),
       username,
       profileImage: profileImageSrc,
     },

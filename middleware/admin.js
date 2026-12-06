@@ -1,7 +1,6 @@
-const config = require("config");
-
 const { throwError } = require("../utils/errors");
 const { ErrorKind } = require("../constants/errors");
+const { getUserRole } = require("../utils/roles");
 
 module.exports = function (level = []) {
   return (req, _, next) => {
@@ -9,11 +8,9 @@ module.exports = function (level = []) {
       throwError(ErrorKind.unauthorizedNotAdmin);
     }
 
-    const superUserEmail = config.get("config.project.superuser");
-
     req.user.context = {
       roles: {
-        superUser: superUserEmail === req.user.email,
+        superUser: getUserRole(req.user) === "superUser",
         moderator: req.user.isAdmin,
       },
     };
