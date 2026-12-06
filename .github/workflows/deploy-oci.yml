@@ -1,0 +1,63 @@
+name: Deploy API to OCI
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: "Optional full SHA from main for rollback. Leave blank to deploy the selected main revision."
+        type: string
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: oci-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.repository == 'resourcesatresource/node-api' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Request the release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_COMMIT: ${{ inputs.commit }}
+        run: bash deploy/oci/request-release.sh "${REQUESTED_COMMIT:-$GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+      - name: Confirm the production release
+        env:
+          COMMIT: ${{ steps.release.outputs.commit }}
+          REQUEST: ${{ steps.release.outputs.request }}
+        run: |
+          for attempt in {1..60}; do
+            if status=$(curl -fsS --max-time 5 https://137-23-58-36.sslip.io/.well-known/node-api-release 2>/dev/null); then
+              state=$(jq -r --arg request "$REQUEST" --arg commit "$COMMIT" '
+                select(.request == $request and .commit == $commit) | .state
+              ' <<< "$status")
+              case "$state" in
+                deployed)
+                  jq -e --arg commit "$COMMIT" '.active == $commit' <<< "$status" >/dev/null
+                  curl -fsS --max-time 5 --retry 2 https://137-23-58-36.sslip.io/health-check |
+                    jq -e '.status == "OK"' >/dev/null
+                  printf 'Production is running `%s`.\n' "$COMMIT" >> "$GITHUB_STEP_SUMMARY"
+                  exit 0
+                  ;;
+                failed|rollback-failed)
+                  echo "::error::OCI reported $state for $COMMIT. See the node-api-deploy journal."
+                  exit 1
+                  ;;
+              esac
+            fi
+            sleep 10
+          done
+          echo "::error::OCI did not report the requested deployment in time. Check the timer and deployment journal."
+          exit 1

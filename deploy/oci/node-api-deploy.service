@@ -1,0 +1,10 @@
+[Unit]
+Description=Install the approved Node API release from GitHub
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/node-api-deploy/sync-release.sh
+TimeoutStartSec=8min
+UMask=0022
