@@ -28,6 +28,8 @@ const userSchema = mongoose.Schema({
     default: false,
   },
   reset_token: {
+    token_hash: { type: String, required: false },
+    valid_until: { type: Date, required: false },
     expires_at: {
       type: String,
       required: false,
@@ -53,7 +55,7 @@ const userSchema = mongoose.Schema({
 
 // adding token generation method
 userSchema.methods.generateAuthToken = function (
-  options = { expiresIn: undefined },
+  options = { expiresIn: "7d" },
 ) {
   return jwt.sign(
     {

@@ -7,15 +7,15 @@ const patchCustomerProfileSchema = Joi.object({
 const patchConnectionSchema = Joi.object({
   name: Joi.string().trim().min(5).max(50).required(),
   description: Joi.string().optional(),
-  url: Joi.string().uri().required(),
+  url: Joi.string().uri({ scheme: ["http", "https"] }).required(),
   iconName: Joi.string().optional(),
 });
 
 const patchEditConnectionSchema = Joi.object({
   name: Joi.string().trim().min(5).max(50).optional(),
-  description: Joi.string().optional(),
-  url: Joi.string().uri().optional(),
-  iconName: Joi.string().optional(),
-});
+  description: Joi.string().allow("").optional(),
+  url: Joi.string().uri({ scheme: ["http", "https"] }).optional(),
+  iconName: Joi.string().allow("").optional(),
+}).min(1);
 
 module.exports = { patchConnectionSchema, patchEditConnectionSchema, patchCustomerProfileSchema };
