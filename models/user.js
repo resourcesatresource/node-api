@@ -69,18 +69,23 @@ userSchema.methods.generateAuthToken = function (
   );
 };
 
-/* 
-  initialize customer collection
-*/
+// Only initialize a customer when a user is first created. Subsequent saves
+// (for example profile edits) must not create additional customer records.
+userSchema.pre("save", function () {
+  this.$locals.createCustomer = this.isNew;
+});
 userSchema.post("save", async function (doc) {
-  const newCustomer = {
-    userId: doc._id,
-    name: doc.name,
-  };
+  if (!doc.$locals.createCustomer) return;
   try {
-    await Customer.create(newCustomer);
+    await Customer.updateOne(
+      { userId: doc._id },
+      { $setOnInsert: { userId: doc._id, name: doc.name } },
+      { upsert: true },
+    );
   } catch (error) {
-    // Todo: Will log it for better debugging
+    if (error.code !== 11000 || !(await Customer.exists({ userId: doc._id }))) {
+      throw error;
+    }
   }
 });
 

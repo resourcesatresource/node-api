@@ -1,6 +1,6 @@
 const { isEmpty } = require("lodash");
 
-const { update, find, create, findOne } = require("../../helpers/tables");
+const { update, find, findOne } = require("../../helpers/tables");
 const { Customer } = require("../../models/customer");
 const { constructObjectId } = require("../../utils/db");
 const {
@@ -83,18 +83,20 @@ const getCustomerDetailsHandler = async (req, res) => {
 const postCustomerHandler = async (req, res) => {
   const { _id: userId, name } = req.user;
 
-  let user = await find(Customer, { userId });
-
-  if (!isEmpty(user)) {
-    throwError(ErrorKind.recordAlreadyExists);
+  let customer;
+  try {
+    customer = await Customer.findOneAndUpdate(
+      { userId },
+      { $setOnInsert: { userId, name } },
+      { upsert: true, new: true, setDefaultsOnInsert: true },
+    );
+  } catch (error) {
+    if (error.code !== 11000) throw error;
+    customer = await Customer.findOne({ userId });
+    if (!customer) throw error;
   }
 
-  user = await create(Customer, {
-    userId,
-    name,
-  });
-
-  return res.send(user).end();
+  return res.send(customer).end();
 };
 
 const patchCustomerProfileHandler = async (req, res) => {

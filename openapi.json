@@ -1100,7 +1100,7 @@
         ],
         "operationId": "createCustomer",
         "summary": "Create your customer record",
-        "description": "Uses the authenticated user’s ID and name. Registration normally creates this record automatically.",
+        "description": "Returns the authenticated user’s customer record, creating it if needed. Registration normally creates this record automatically.",
         "x-access": "JWT in x-auth-token",
         "security": [
           {
@@ -1109,7 +1109,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Created customer record.",
+            "description": "Existing or newly created customer record.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1122,7 +1122,7 @@
             "$ref": "#/components/responses/Unauthorized"
           },
           "500": {
-            "description": "A record already exists for the account, or the operation failed.",
+            "description": "The operation failed.",
             "content": {
               "application/json": {
                 "schema": {

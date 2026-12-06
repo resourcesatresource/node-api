@@ -89,3 +89,19 @@ Netlify builds the API base URL into each frontend. Set the Movies Genres produc
 
 - Genre routes are organized with better error support
 - Deployment will only be triggered with version update
+
+### Repair duplicate customer records
+
+Customer records must be unique per user. Before rolling out this fix, deploy the new code while application writes are stopped, back up the database, and run the reconciliation command against the intended database (set `NODE_ENV=production` for the production database):
+
+```sh
+node scripts/reconcile-customers.js
+```
+
+This dry run reports duplicate users, the proposed canonical customer, connection counts, and conflicts. Review and resolve all conflicts before continuing. With all application writers still stopped, run:
+
+```sh
+node scripts/reconcile-customers.js --apply --backup=/secure/path/customer-duplicates.json
+```
+
+The backup file must not already exist. The command saves the original duplicate documents, merges connections while preserving their IDs, removes duplicate customer documents, and creates a unique index on `userId`. It aborts before writing if any conflicting fields or connection IDs are found. Keep writes stopped until the command and index creation succeed. If interrupted, retain the backup and rerun the dry run before proceeding. Restore using the database backup if necessary. Verify the affected profile and connection add/edit/delete flows before resuming traffic. The API also creates or verifies this unique index on startup, and refuses to start if existing duplicates or an incompatible index prevent enforcement.
