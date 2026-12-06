@@ -1900,6 +1900,11 @@
               "isAdmin": {
                 "type": "boolean"
               },
+              "role": {
+                "type": "string",
+                "enum": ["user", "admin", "superUser"],
+                "description": "Current server-derived role; superUser requires administrator status and the configured superuser email."
+              },
               "username": {
                 "type": "string"
               },
@@ -1911,6 +1916,7 @@
             },
             "required": [
               "_id",
+              "role",
               "profileImage"
             ]
           }
@@ -1926,6 +1932,7 @@
             "name": "Sam Lee",
             "email": "sam@example.com",
             "isAdmin": false,
+            "role": "user",
             "username": "samlee",
             "profileImage": null
           }
