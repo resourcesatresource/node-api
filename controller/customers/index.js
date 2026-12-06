@@ -25,16 +25,19 @@ const getCustomersHandler = async (_, res) => {
   return res.json(user).end();
 };
 
+const CUSTOMER_USER_SELECT = "profileImage username name";
+
 const getCustomerDetailsHandler = async (req, res) => {
   const { id } = req.params;
 
   const isObjectIdValid = validateObjectId(id, false);
+  const normalizedUsername = id.trim().toLowerCase();
 
-  const searchPayload = {};
+  let searchPayload = {};
 
-  // If the id is a valid ObjectId, we will search by userId field, else we will search by username field.
+  // If the id is a valid 24-hex ObjectId, search by userId first; otherwise look up by username.
   if (!isObjectIdValid) {
-    const user = await findOne(User, { username: id });
+    const user = await findOne(User, { username: normalizedUsername });
     if (isEmpty(user)) {
       throwError(ErrorKind.noRecordsFound);
     }
@@ -44,19 +47,43 @@ const getCustomerDetailsHandler = async (req, res) => {
     searchPayload.userId = constructObjectId(id);
   }
 
-  const user = await find(Customer, searchPayload).populate({
+  let customers = await find(Customer, searchPayload).populate({
     path: "userId",
-    select: "profileImage username",
+    select: CUSTOMER_USER_SELECT,
   });
 
-  if (isEmpty(user)) {
+  if (isEmpty(customers) && isObjectIdValid) {
+    const userByUsername = await findOne(User, {
+      username: normalizedUsername,
+    });
+    if (!isEmpty(userByUsername)) {
+      customers = await find(Customer, {
+        userId: userByUsername._id,
+      }).populate({
+        path: "userId",
+        select: CUSTOMER_USER_SELECT,
+      });
+    }
+  }
+
+  if (isEmpty(customers)) {
     throwError(ErrorKind.unableToAccessData);
   }
 
-  const response = user.map((customer) => {
-    const customerObj = customer.toObject();
+  const response = customers.map((customer) => {
+    const customerObj =
+      typeof customer.toObject === "function"
+        ? customer.toObject()
+        : {
+            ...customer,
+            ...(customer.userId ? { userId: { ...customer.userId } } : {}),
+          };
 
     if (customerObj?.userId) {
+      if (customerObj.userId.name) {
+        customerObj.name = customerObj.userId.name;
+      }
+      delete customerObj.userId.name;
       customerObj.userId.profileImage = serializeProfileImage(
         customerObj.userId.profileImage,
       );

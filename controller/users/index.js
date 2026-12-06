@@ -7,6 +7,7 @@ const {
   User,
   getByUsername,
 } = require("../../models/user");
+const { Customer } = require("../../models/customer");
 const { checkIfAlreadyRequested } = require("./helpers");
 const { validateInputFields } = require("../../validators");
 const { compareHash, generateHash } = require("../../services/bcrypt");
@@ -239,9 +240,11 @@ const patchUserProfileHandler = async (req, res) => {
   }
 
   const user = await getByEmail(email);
+  let nameUpdated = false;
 
   if (name && name !== user.name) {
     user.name = name;
+    nameUpdated = true;
   }
 
   if (username && username !== user.username) {
@@ -255,6 +258,13 @@ const patchUserProfileHandler = async (req, res) => {
   }
 
   await user.save();
+
+  if (nameUpdated) {
+    await Customer.updateOne(
+      { userId: user._id },
+      { $set: { name: user.name, updatedAt: new Date() } },
+    );
+  }
 
   return res.json({ status: CUSTOM_RESPONSE_STATUS.OK }).end();
 };
