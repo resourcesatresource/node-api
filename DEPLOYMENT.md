@@ -4,7 +4,7 @@
 
 | Service | Source | Production | How it deploys |
 | --- | --- | --- | --- |
-| Node API and API reference | [node-api](https://github.com/resourcesatresource/node-api) | [Oracle Cloud API](https://137-23-58-36.sslip.io/) | Stage a Git commit over SSH and restart `node-api` |
+| Node API and API reference | [node-api](https://github.com/resourcesatresource/node-api) | [Oracle Cloud API](https://137-23-58-36.sslip.io/) | Run **Deploy API to OCI** in GitHub Actions |
 | Movies Genres | [genre](https://github.com/resourcesatresource/genre) | [Movies Genres on Netlify](https://movies-genres.netlify.app/) | Build and publish the approved frontend revision on Netlify |
 | ConnectWM | [connectwm](https://github.com/resourcesatresource/connectwm) | [ConnectWM on Netlify](https://connectwm.netlify.app/) | Build and publish on Netlify, with a GitHub Actions build hook available |
 | API fallback | [node-api](https://github.com/resourcesatresource/node-api) | [Render API health](https://node-api-3m9u.onrender.com/health-check) | Deploy a specific commit from the Render dashboard |
@@ -15,7 +15,48 @@ The customer deduplication release used commit [`b052919`](https://github.com/re
 
 ## Deploy the Node API to the existing OCI VM
 
-The VM runs Ubuntu 24.04 on `VM.Standard.E2.1.Micro` in the Mumbai home region. Its reserved IPv4 is `137.23.58.36`. Both frontends use the HTTPS hostname in the service map. Nginx sends requests to Node on `127.0.0.1:3000`. A GitHub push publishes the source, and the OCI release requires the SSH steps below.
+After [the one-time setup](#set-up-github-deployments-on-oci), a normal API release takes three steps.
+
+1. Merge the API PR into `main`.
+2. Open [Deploy API to OCI](https://github.com/resourcesatresource/node-api/actions/workflows/deploy-oci.yml), choose **Run workflow**, select `main`, and leave **commit** blank.
+3. Wait for the workflow summary to show the active SHA. The VM checks for the request about once a minute, installs and tests the release before switching, and keeps the previous release if the new one fails. Verify a relevant API response over HTTPS.
+
+The workflow publishes a request using the `oci-production` tag. The VM fetches it over outbound HTTPS, so routine releases work when your public IP changes. The API credentials and SSH key stay on their current hosts. Merging a PR leaves it ready for a separate release decision. Netlify still deploys the frontends, and Render uses its existing version-tag workflow. [Run a GitHub workflow manually](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
+
+To roll back, run the same workflow with the full SHA of the previous working, database-compatible commit from `main`. A rerun creates a fresh request after a failed build. If a release needs a database migration, coordinate it using [MongoDB and migrations](#mongodb-and-migrations) before requesting the application release.
+
+### Set up GitHub deployments on OCI
+
+Install the release service once, or repeat after rebuilding the host or updating the deployment tooling. Start with a healthy API and working SSH access. This setup installs an unprivileged build user, a systemd timer, and a read-only Nginx status endpoint. The main branch must contain the workflow for the **Run workflow** button to appear.
+
+From a local checkout of `node-api`, use the SSH key for the existing OCI VM.
+
+```sh
+git fetch origin
+ssh_key='<path to your OCI SSH key>'
+git archive origin/main deploy/oci |
+  ssh -i "$ssh_key" -o IdentitiesOnly=yes ubuntu@137.23.58.36 '
+    set -eu
+    setup_dir=$(mktemp -d)
+    trap '\''rm -rf -- "$setup_dir"'\'' EXIT
+    tar -xf - -C "$setup_dir"
+    sudo bash "$setup_dir/deploy/oci/install-release-service.sh"
+  '
+```
+
+The installer enables the timer. If the repository already has an `oci-production` request, the VM will pick it up on the next check. After the first release, use the [live release status](https://137-23-58-36.sslip.io/.well-known/node-api-release) or the following commands to find the active commit and investigate failures.
+
+```sh
+systemctl list-timers node-api-deploy.timer
+sudo journalctl -u node-api-deploy.service -n 80 --no-pager
+readlink -f /opt/node-api/current
+```
+
+Before a manual rollback, run `sudo systemctl disable --now node-api-deploy.timer` and confirm `node-api-deploy.service` has finished. After resolving the issue, re-enable the timer with `sudo systemctl enable --now node-api-deploy.timer` and request the intended release. A rollback changes the application revision. Coordinate database recovery separately.
+
+### Manual OCI release
+
+Use the SSH workflow for first-time provisioning or when GitHub deployment is unavailable. The VM runs Ubuntu 24.04 on `VM.Standard.E2.1.Micro` in the Mumbai home region. Its reserved IPv4 is `137.23.58.36`. Nginx sends requests to Node on `127.0.0.1:3000`.
 
 1. Fetch the approved ref in a checkout of `node-api`. Use the exact commit in your release notes. Set `ssh_key` to the private key matching the public key installed for `ubuntu`.
 
