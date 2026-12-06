@@ -1677,13 +1677,23 @@
             "type": "string",
             "description": "Email address on the account.",
             "format": "email"
+          },
+          "client": {
+            "type": "string",
+            "enum": [
+              "genre",
+              "connectwm"
+            ],
+            "default": "genre",
+            "description": "Client application requesting the reset email; determines email branding and reset link host."
           }
         },
         "required": [
           "email"
         ],
         "example": {
-          "email": "sam@example.com"
+          "email": "sam@example.com",
+          "client": "connectwm"
         },
         "additionalProperties": false
       },

@@ -24,6 +24,7 @@ const patchUserProfileSchema = Joi.object({
 
 const postUserPasswordResetRequestSchema = Joi.object({
   email: Joi.string().email().trim().required(),
+  client: Joi.string().valid("genre", "connectwm").optional(),
 });
 
 const postUserResetPasswordSchema = Joi.object({

@@ -20,14 +20,8 @@ const { auth } = require("../middleware");
 const { CUSTOM_RESPONSE_STATUS, TIME_FACTOR } = require("../constants");
 const {
   isResetTokenExpired,
+  getResetEmailContent,
 } = require("../controller/authentications/helpers");
-
-const RESET_EMAIL_SUBJECT = "[Movies Genres]: Password Reset Request";
-
-const getResetEmailText = (resetToken) => {
-  const frontendUrl = config.get("frontendUrl").replace(/\/+$/, "");
-  return `Click this link to reset your password for "Movies Genres" -\n${frontendUrl}/reset-password?token=${resetToken}\nThis link is only valid for 1 hour from now.\n\nTeam ASAP - Movies Genres`;
-};
 
 const router = express.Router();
 
@@ -61,7 +55,7 @@ router.post(
   asyncWrapper(async (req, res) => {
     validateInputFields(postUserPasswordResetRequestSchema, req.body);
 
-    const { email } = req.body;
+    const { email, client } = req.body;
 
     const user = await getByEmail(email);
 
@@ -76,12 +70,9 @@ router.post(
     }
 
     const resetToken = user.generateAuthToken({ expiresIn: "1h" });
+    const { subject, text } = getResetEmailContent(resetToken, client);
 
-    await sendEmail(
-      email,
-      RESET_EMAIL_SUBJECT,
-      getResetEmailText(resetToken)
-    );
+    await sendEmail(email, subject, text);
 
     const newTokenExpiresAt = new Date();
     newTokenExpiresAt.setTime(
