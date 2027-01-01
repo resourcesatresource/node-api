@@ -8,8 +8,14 @@ const userSchema = mongoose.Schema({
   name: {
     type: String,
   },
+  verifiedAt: Date,
+  support: { digest: String, address: String, expires: Date, caseId: String },
+  sessionVersion: { type: Number, default: 0 },
+  superUser: Boolean,
+  formerKey: { type: String, unique: true, sparse: true },
   email: {
     type: String,
+    sparse: true,
     unique: true,
   },
   username: {
@@ -28,6 +34,7 @@ const userSchema = mongoose.Schema({
     default: false,
   },
   reset_token: {
+    address: String,
     token_hash: { type: String, required: false },
     valid_until: { type: Date, required: false },
     expires_at: {
@@ -37,7 +44,7 @@ const userSchema = mongoose.Schema({
   },
   requests: [
     {
-      requesterEmailId: { type: String, required: true },
+      requesterId: { type: mongoose.Schema.Types.ObjectId, required: true },
       timestamp: { type: Date, default: Date.now },
     },
   ],
@@ -60,6 +67,7 @@ userSchema.methods.generateAuthToken = function (
   return jwt.sign(
     {
       _id: this._id,
+      sessionVersion: this.sessionVersion,
       isAdmin: this.isAdmin,
       name: this.name,
       email: this.email,
@@ -82,10 +90,14 @@ userSchema.post("save", async function (doc) {
     await Customer.updateOne(
       { userId: doc._id },
       { $setOnInsert: { userId: doc._id, name: doc.name } },
-      { upsert: true },
+      { upsert: true, session: doc.$session() },
     );
   } catch (error) {
-    if (error.code !== 11000 || !(await Customer.exists({ userId: doc._id }))) {
+    if (
+      doc.$session() ||
+      error.code !== 11000 ||
+      !(await Customer.exists({ userId: doc._id }))
+    ) {
       throw error;
     }
   }

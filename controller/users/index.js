@@ -1,14 +1,19 @@
-const config = require("config");
+const {
+  endpoint,
+  signup,
+  normalize,
+  invalidate,
+} = require("../../services/verification");
 const { isEmpty, pick } = require("lodash");
 
 const {
   getByEmail,
-  update,
+  getById,
   User,
   getByUsername,
 } = require("../../models/user");
 const { Customer } = require("../../models/customer");
-const { checkIfAlreadyRequested } = require("./helpers");
+
 const { validateInputFields } = require("../../validators");
 const { compareHash, generateHash } = require("../../services/bcrypt");
 const { throwError } = require("../../utils/errors");
@@ -28,7 +33,14 @@ const serializeUserProfileImage = (user) => {
   const userObj =
     typeof user.toObject === "function" ? user.toObject() : { ...user };
   userObj.profileImage = serializeProfileImage(userObj.profileImage);
-  return userObj;
+  return pick(userObj, [
+    "_id",
+    "name",
+    "username",
+    "email",
+    "isAdmin",
+    "profileImage",
+  ]);
 };
 
 const getUserHandler = async (_, res) => {
@@ -37,27 +49,19 @@ const getUserHandler = async (_, res) => {
 };
 
 const getAdminsHandler = async (req, res) => {
-  const superUserEmail = config.get("config.project.superuser");
-
-  const { email } = req.user;
-
-  if (email !== superUserEmail) {
-    throwError(ErrorKind.unauthorizedNotSuperAdmin);
-  }
-
   const admins = await find(User, { isAdmin: true });
-
-  const response = (admins ?? [])
-    .filter(({ email }) => email !== superUserEmail)
-    .map(serializeUserProfileImage);
-
-  return res.json(response);
+  return res.json(
+    admins.filter((u) => !u.superUser).map(serializeUserProfileImage),
+  );
 };
 
 const postUserHandler = async (req, res) => {
   validateInputFields(postUserSchema, req.body);
 
-  const { name, email, password: _password } = req.body;
+  if (process.env.EMAIL_COMPAT !== "true" || req.body.challengeId)
+    return endpoint(signup)(req, res);
+  const { name, password: _password } = req.body;
+  const email = normalize(req.body.email);
 
   let user = await find(User, { email });
 
@@ -86,11 +90,13 @@ const postUserHandler = async (req, res) => {
 const postResetPasswordHandler = async (req, res) => {
   const { old: currentPassword, new: newPassword } = req.body;
 
-  const { email } = req.user;
-
-  const user = await find(User, { email });
-
-  const { password: storedHashedPassword } = user[0];
+  if (
+    typeof currentPassword !== "string" ||
+    typeof newPassword !== "string" ||
+    newPassword.trim().length < 8
+  )
+    return res.status(400).json({ message: "Check your passwords." });
+  const storedHashedPassword = req.user.password;
 
   const currentPasswordConfirmation = await compareHash(
     currentPassword,
@@ -115,7 +121,14 @@ const postResetPasswordHandler = async (req, res) => {
     );
   }
 
-  const updatedUser = await update(email, { password: newHashedPassword });
+  const updatedUser = await User.findOneAndUpdate(
+    {
+      _id: req.user._id,
+      password: storedHashedPassword,
+      sessionVersion: req.user.sessionVersion,
+    },
+    { ...invalidate, $set: { password: newHashedPassword } },
+  );
 
   if (isEmpty(updatedUser)) {
     throwError(ErrorKind.unableToUpdateData);
@@ -125,35 +138,16 @@ const postResetPasswordHandler = async (req, res) => {
 };
 
 const postAdminRequestHandler = async (req, res) => {
-  const recipient = config.get("config.project.superuser");
-
-  const { email: requesterEmailId } = req.user;
-
-  const requester = await getByEmail(requesterEmailId);
-
-  if (requester?.isAdmin) {
-    throwError("userAlreadyAdmin");
-  }
-
-  const superUser = await getByEmail(recipient);
-
-  const requested = checkIfAlreadyRequested(
-    superUser?.requests ?? [],
-    requesterEmailId,
+  if (req.user.isAdmin) throwError("userAlreadyAdmin");
+  const result = await User.updateOne(
+    {
+      superUser: true,
+      isAdmin: true,
+      "requests.requesterId": { $ne: req.user._id },
+    },
+    { $push: { requests: { requesterId: req.user._id } } },
   );
-
-  if (requested) {
-    throwError("userAlreadyRequestedForAdmin");
-  }
-
-  const response = await update(recipient, {
-    $addToSet: { requests: { requesterEmailId: requesterEmailId } },
-  });
-
-  if (!response) {
-    throwError("unableToCompleteRequest");
-  }
-
+  if (!result.modifiedCount) throwError("userAlreadyRequestedForAdmin");
   return res.end();
 };
 
@@ -174,43 +168,38 @@ const getAdminStatusHandler = async (req, res) => {
 };
 
 const postAdminHandler = async (req, res) => {
-  const { id: requesterEmailId } = req.params;
-  const { email: adminId } = req.user;
-
-  const adminData = await getByEmail(adminId);
-
-  const requested = checkIfAlreadyRequested(
-    adminData?.requests ?? [],
-    requesterEmailId,
-  );
-
-  if (!requested) {
+  const id = req.params.id;
+  if (!req.user.requests.some((r) => String(r.requesterId) === id))
     throwError("userNotInRequestersList");
-  }
-
-  await Promise.all([
-    update(requesterEmailId, { isAdmin: true }),
-    update(adminId, {
-      $pull: { requests: { requesterEmailId: requesterEmailId } },
-    }),
-  ]);
-
+  const grant = await User.updateOne(
+    { _id: id, verifiedAt: { $type: "date" } },
+    { $set: { isAdmin: true } },
+  );
+  if (!grant.matchedCount) throwError("userWithEmailNotExists");
+  await User.updateOne(
+    { _id: req.user._id },
+    { $pull: { requests: { requesterId: id } } },
+  );
   return res.end();
 };
-
 const getAdminRequestsHandler = async (req, res) => {
-  const { email } = req.user;
-
-  const user = await getByEmail(email);
-
-  return res.json(user?.requests ?? []);
+  const rows = await User.find({
+    _id: { $in: req.user.requests.map((r) => r.requesterId) },
+    verifiedAt: { $type: "date" },
+  });
+  return res.json(
+    rows.map((u) => ({
+      _id: u._id,
+      requesterEmailId: u.email,
+      timestamp: req.user.requests.find(
+        (r) => String(r.requesterId) === String(u._id),
+      ).timestamp,
+    })),
+  );
 };
-
 const postAdminRevokeHandler = async (req, res) => {
-  const { id: email } = req.params;
-
-  const user = await getByEmail(email);
-
+  const user = await getById(req.params.id);
+  if (user?.superUser) throwError(ErrorKind.unauthorizedNotSuperAdmin);
   if (!user) {
     throwError(ErrorKind.userWithEmailNotExists);
   }
@@ -239,7 +228,7 @@ const patchUserProfileHandler = async (req, res) => {
     }
   }
 
-  const user = await getByEmail(email);
+  const user = await getById(req.user._id);
   let nameUpdated = false;
 
   if (name && name !== user.name) {
