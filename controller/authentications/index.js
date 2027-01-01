@@ -8,6 +8,7 @@ const postVerifyAuthTokenHandler = async (req, res) => {
 
   return res.json({
     status: CUSTOM_RESPONSE_STATUS.OK,
+    verificationRequired: !req.user.verifiedAt,
     user: {
       _id,
       name,

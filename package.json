@@ -4,6 +4,7 @@
   "description": "api endpoints",
   "main": "index.js",
   "scripts": {
+    "test:email": "RUN_EMAIL_INTEGRATION=1 node --test tests/email.integration.test.js",
     "start": "node index.js",
     "dev": "NODE_ENV=development nodemon index.js",
     "prod": "NODE_ENV=production node index.js"
@@ -35,6 +36,7 @@
   },
   "type": "commonjs",
   "devDependencies": {
+    "mongodb-memory-server-core": "^10.4.3",
     "nodemon": "^3.1.9"
   }
 }

@@ -179,7 +179,7 @@
         },
         "responses": {
           "200": {
-            "description": "Reset email was sent.",
+            "description": "Request accepted. Only eligible verified accounts receive a link.",
             "content": {
               "application/json": {
                 "schema": {
@@ -189,7 +189,7 @@
             }
           },
           "400": {
-            "description": "A password-reset email was already sent for the pending request.",
+            "description": "Invalid request.",
             "content": {
               "application/json": {
                 "schema": {
@@ -199,7 +199,7 @@
             }
           },
           "500": {
-            "description": "Unknown email, invalid JSON fields, or the operation could not be completed.",
+            "description": "The operation failed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -610,7 +610,7 @@
         ],
         "operationId": "registerUser",
         "summary": "Register an account",
-        "description": "Returns a JWT in token. Registration normally creates a linked customer record.",
+        "description": "Submit the signup challenge and code to create one user and customer and receive a session.",
         "x-access": "Public",
         "requestBody": {
           "required": true,
@@ -634,17 +634,13 @@
             }
           },
           "400": {
-            "description": "An account already uses the email.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "description": "Missing, incorrect or expired signup proof."
           },
           "500": {
             "$ref": "#/components/responses/InvalidInput"
+          },
+          "409": {
+            "description": "Address conflict. Only confirmReclaim permits explicit resubmission with reclaim set to true."
           }
         }
       }
@@ -928,7 +924,13 @@
     "/api/users/admin/{id}/grant": {
       "parameters": [
         {
-          "$ref": "#/components/parameters/UserEmail"
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ObjectId"
+          },
+          "description": "Account ID. Compatibility mode temporarily accepts a current email that has not been retired."
         }
       ],
       "post": {
@@ -955,7 +957,7 @@
             "$ref": "#/components/responses/SuperUserRequired"
           },
           "500": {
-            "description": "The email is not in the pending request list, or the operation failed.",
+            "description": "The account ID is not in the pending request list, or the operation failed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -966,6 +968,9 @@
           },
           "502": {
             "$ref": "#/components/responses/InvalidToken"
+          },
+          "409": {
+            "description": "Reload the administrator list and use the current account ID."
           }
         }
       }
@@ -973,7 +978,13 @@
     "/api/users/admin/{id}/revoke": {
       "parameters": [
         {
-          "$ref": "#/components/parameters/UserEmail"
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ObjectId"
+          },
+          "description": "Account ID. Compatibility mode temporarily accepts a current email that has not been retired."
         }
       ],
       "post": {
@@ -1016,7 +1027,7 @@
             "$ref": "#/components/responses/SuperUserRequired"
           },
           "500": {
-            "description": "No account uses the email, or the operation failed.",
+            "description": "No account uses the account ID, or the operation failed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1027,6 +1038,9 @@
           },
           "502": {
             "$ref": "#/components/responses/InvalidToken"
+          },
+          "409": {
+            "description": "Reload the administrator list and use the current account ID."
           }
         }
       }
@@ -1520,6 +1534,190 @@
           }
         }
       }
+    },
+    "/api/auth/email/request": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Request a six-digit code",
+        "description": "Account requires x-auth-token on both calls and the current password when requesting a change. Recovery starts with formerEmail and password. Support requires invitation on both calls and newPassword on confirmation. For signup, finish at POST /api/users.",
+        "security": [
+          {},
+          {
+            "JwtHeader": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "purpose": {
+                    "type": "string",
+                    "enum": [
+                      "account",
+                      "recover",
+                      "support",
+                      "signup"
+                    ]
+                  },
+                  "invitation": {
+                    "type": "string"
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "password": {
+                    "type": "string",
+                    "format": "password"
+                  },
+                  "formerEmail": {
+                    "type": "string",
+                    "format": "email"
+                  }
+                },
+                "required": [
+                  "purpose",
+                  "email"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Challenge issued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "challengeId": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{48}$"
+                    }
+                  },
+                  "required": [
+                    "challengeId"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid details or expired code."
+          },
+          "409": {
+            "description": "Account or address changed."
+          },
+          "429": {
+            "description": "Try later."
+          },
+          "503": {
+            "description": "Could not complete verification."
+          }
+        }
+      }
+    },
+    "/api/auth/email/confirm": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Verify a replacement or current email",
+        "description": "Account requires x-auth-token on both calls and the current password when requesting a change. Recovery starts with formerEmail and password. Support requires invitation on both calls and newPassword on confirmation. For signup, finish at POST /api/users.",
+        "security": [
+          {},
+          {
+            "JwtHeader": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "purpose": {
+                    "type": "string",
+                    "enum": [
+                      "account",
+                      "recover",
+                      "support"
+                    ]
+                  },
+                  "invitation": {
+                    "type": "string"
+                  },
+                  "challengeId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{48}$"
+                  },
+                  "code": {
+                    "type": "string",
+                    "pattern": "^[0-9]{6}$"
+                  },
+                  "newPassword": {
+                    "type": "string",
+                    "format": "password",
+                    "minLength": 8
+                  },
+                  "reclaim": {
+                    "type": "boolean",
+                    "description": "Only for account changes. Set true after the user confirms a confirmReclaim response."
+                  }
+                },
+                "required": [
+                  "purpose",
+                  "challengeId",
+                  "code"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Verified. Replace the prior session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "token": {
+                      "type": "string"
+                    },
+                    "user": {
+                      "$ref": "#/components/schemas/UserSummary"
+                    }
+                  },
+                  "required": [
+                    "token",
+                    "user"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid details or expired code."
+          },
+          "409": {
+            "description": "Handle confirmReclaim by requesting explicit confirmation before retrying the same code. Other conflicts require a different address or a fresh request."
+          },
+          "429": {
+            "description": "Try later."
+          },
+          "503": {
+            "description": "Could not complete verification."
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1727,18 +1925,34 @@
             "type": "string",
             "description": "Account password.",
             "format": "password",
-            "minLength": 5
+            "minLength": 8
+          },
+          "challengeId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{48}$"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$"
+          },
+          "reclaim": {
+            "type": "boolean",
+            "description": "Only after explicit confirmation."
           }
         },
         "required": [
           "name",
           "email",
-          "password"
+          "password",
+          "challengeId",
+          "code"
         ],
         "example": {
           "name": "Sam Lee",
           "email": "sam@example.com",
-          "password": "example-password"
+          "password": "example-password",
+          "challengeId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "code": "012345"
         },
         "additionalProperties": false
       },
@@ -1778,9 +1992,9 @@
           },
           "newPassword": {
             "type": "string",
-            "description": "New password, at least 5 characters after trimming.",
+            "description": "New password, at least 8 characters after trimming.",
             "format": "password",
-            "minLength": 5
+            "minLength": 8
           }
         },
         "required": [
@@ -1819,7 +2033,8 @@
           "new": {
             "type": "string",
             "description": "New password, different from the current password.",
-            "format": "password"
+            "format": "password",
+            "minLength": 8
           }
         },
         "required": [
@@ -1931,6 +2146,10 @@
           },
           "user": {
             "$ref": "#/components/schemas/UserSummary"
+          },
+          "verificationRequired": {
+            "type": "boolean",
+            "description": "Restrict the session to email verification and sign-out when true."
           }
         },
         "required": [
@@ -1944,7 +2163,8 @@
             "name": "Sam Lee",
             "email": "sam@example.com",
             "isAdmin": false
-          }
+          },
+          "verificationRequired": false
         }
       },
       "VerifiedToken": {
@@ -1979,7 +2199,7 @@
                   "admin",
                   "superUser"
                 ],
-                "description": "Current server-derived role; superUser requires administrator status and the configured superuser email."
+                "description": "Current role from the stored account ID and permissions."
               },
               "username": {
                 "type": "string"
@@ -1995,6 +2215,10 @@
               "role",
               "profileImage"
             ]
+          },
+          "verificationRequired": {
+            "type": "boolean",
+            "description": "Restrict the session to email verification and sign-out when true."
           }
         },
         "required": [
@@ -2011,7 +2235,8 @@
             "role": "user",
             "username": "samlee",
             "profileImage": null
-          }
+          },
+          "verificationRequired": false
         }
       },
       "AdminStatus": {
@@ -2070,33 +2295,10 @@
           "username": {
             "type": "string"
           },
-          "password": {
-            "type": "string",
-            "description": "Stored password hash. Treat this response as sensitive."
-          },
-          "requests": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AdminRequest"
-            }
-          },
-          "reset_token": {
-            "type": "object",
-            "properties": {
-              "expires_at": {
-                "type": "string",
-                "nullable": true
-              }
-            }
-          },
           "profileImage": {
             "type": "string",
             "nullable": true,
             "description": "Image data URL, or null when the user has no profile image."
-          },
-          "__v": {
-            "type": "integer",
-            "description": "Document revision field."
           }
         },
         "required": [
@@ -2107,8 +2309,7 @@
           "name": "Sam Lee",
           "email": "sam@example.com",
           "isAdmin": false,
-          "username": "samlee",
-          "__v": 0
+          "username": "samlee"
         }
       },
       "GenreInput": {

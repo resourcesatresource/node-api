@@ -17,10 +17,11 @@ test("HTTP authorization follows current roles and genre ownership", async (t) =
     { _id: "507f1f77bcf86cd799439012", email: "admin@example.test", name: "Admin", isAdmin: true },
     { _id: "507f1f77bcf86cd799439013", email: "super@example.test", name: "Super", isAdmin: true },
   ];
+  users.forEach((u,i)=>{u.verifiedAt=new Date();u.superUser=i===2});
   const genreId = "507f1f77bcf86cd799439014";
   const genre = { _id: genreId, name: "Drama", author: users[0]._id, save: async function () { return this; } };
   const original = { userFindOne: User.findOne, userFind: User.find, genreFindOne: Genre.findOne, genreFindById: Genre.findById, genreDelete: Genre.findByIdAndDelete };
-  User.findOne = async ({ email }) => users.find((user) => user.email === email) || null;
+  User.findOne = async ({ _id }) => users.find((user) => user._id === _id) || null;
   User.find = async () => users;
   Genre.findOne = async () => genre;
   Genre.findById = async () => genre;
@@ -37,7 +38,7 @@ test("HTTP authorization follows current roles and genre ownership", async (t) =
     Genre.findOne = original.genreFindOne; Genre.findById = original.genreFindById; Genre.findByIdAndDelete = original.genreDelete;
   });
   const base = `http://127.0.0.1:${server.address().port}/api`;
-  const tokens = new Map(users.map((user) => [user.email, jwt.sign({ email: user.email }, process.env.PRIVATE_JWT_KEY)]));
+  const tokens = new Map(users.map((user) => [user.email, jwt.sign({ _id:user._id, email: user.email }, process.env.PRIVATE_JWT_KEY)]));
   const token = (user) => tokens.get(user.email);
   const request = (path, user, method = "GET", body) => fetch(base + path, { method, headers: { "Content-Type": "application/json", ...(user ? { "x-auth-token": token(user) } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
   for (const [user, role] of users.map((u, i) => [u, ["user", "admin", "superUser"][i]])) {

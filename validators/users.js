@@ -11,9 +11,12 @@ const postAdminRequestSchema = Joi.object({
 });
 
 const postUserSchema = Joi.object({
+  challengeId: Joi.string().hex().length(48),
+  code: Joi.string().pattern(/^\d{6}$/),
+  reclaim: Joi.boolean().strict(),
   name: Joi.string().trim().required(),
   email: Joi.string().email().trim().required(),
-  password: Joi.string().trim().min(5).required(),
+  password: Joi.string().trim().min(8).required(),
 });
 
 const patchUserProfileSchema = Joi.object({
@@ -29,7 +32,7 @@ const postUserPasswordResetRequestSchema = Joi.object({
 
 const postUserResetPasswordSchema = Joi.object({
   validationToken: Joi.string().trim().required(),
-  newPassword: Joi.string().trim().min(5).required(),
+  newPassword: Joi.string().trim().min(8).required(),
 });
 
 module.exports = {

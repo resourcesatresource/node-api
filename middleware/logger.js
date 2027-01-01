@@ -5,8 +5,7 @@ function logger(req, _, next) {
     console.log("---------- Request Start ----------");
     console.log(`
         Method: ${req?.method}
-        Path: ${req?.originalUrl}
-        Payload: ${JSON.stringify(req?.body)}
+        Path: ${req.path}
       `);
     console.log("---------- Request End ----------\n");
   }

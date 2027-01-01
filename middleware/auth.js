@@ -1,7 +1,7 @@
 const jwt = require("jsonwebtoken");
 const config = require("config");
 
-const { getByEmail } = require("../models/user");
+const { getById } = require("../models/user");
 const { ErrorKind, getErrorDetails } = require("../constants/errors");
 
 function auth(configs = { viaBody: false }) {
@@ -30,19 +30,35 @@ function auth(configs = { viaBody: false }) {
 
     try {
       const decoded = jwt.verify(token, config.get("jwtprivatekey"));
-      const user = await getByEmail(decoded.email);
+      const user =
+        typeof decoded._id === "string" && (await getById(decoded._id));
 
       // 2. If the token is provided is old and the user no longer exists.
-      if (!user) {
+      if (
+        !user ||
+        (decoded.sessionVersion ?? 0) !== (user.sessionVersion ?? 0)
+      ) {
         return res
           .status(code)
           .json({
             message,
-            error: "This user no longer exists.",
+            error: "Session is no longer valid.",
           })
           .end();
       }
 
+      if (
+        !user.verifiedAt &&
+        !configs.allowPending &&
+        process.env.EMAIL_COMPAT !== "true"
+      ) {
+        return res
+          .status(403)
+          .json({
+            message: "Verify your email to continue.",
+            id: "verificationRequired",
+          });
+      }
       req.user = user;
       next();
     } catch (error) {
@@ -51,7 +67,7 @@ function auth(configs = { viaBody: false }) {
         .status(code)
         .json({
           message,
-          error,
+          error: "Invalid session.",
         })
         .end();
     }
