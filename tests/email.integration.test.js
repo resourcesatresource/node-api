@@ -7,7 +7,7 @@ const mongoose = require("mongoose");
 const express = require("express");
 const { User } = require("../models/user");
 const { Customer } = require("../models/customer");
-const { Challenge, Limit } = require("../services/verification");
+const { Challenge, Limit, key } = require("../services/verification");
 const { generateHash } = require("../services/bcrypt");
 
 test(
@@ -53,7 +53,7 @@ test(
         },
       );
       return {
-        status: response.status,
+        httpStatus: response.status,
         ...(await response.json().catch(() => ({}))),
       };
     }
@@ -92,7 +92,10 @@ test(
     assert.equal(String(migrated.requests[0].requesterId), String(old._id));
     assert.equal(migrated.superUser, true);
     const token = old.generateAuthToken();
-    assert.equal((await post("users/change-password", {}, token)).status, 403);
+    assert.equal(
+      (await post("users/change-password", {}, token)).httpStatus,
+      403,
+    );
     assert.equal(
       (await post("auth/verify-token", { token })).verificationRequired,
       true,
@@ -100,7 +103,7 @@ test(
     await post("auth/request-reset-password", { email });
     assert.equal(inbox.size, 0);
     const signup = { email, name: "New", password: "another123" };
-    assert.equal((await post("users", signup)).status, 400);
+    assert.equal((await post("users", signup)).httpStatus, 400);
     const proof = await challenge({ email, purpose: "signup" });
     assert.equal(
       (
@@ -109,7 +112,7 @@ test(
           ...proof,
           code: proof.code === "000000" ? "111111" : "000000",
         })
-      ).status,
+      ).httpStatus,
       400,
     );
     assert.equal(
@@ -122,7 +125,8 @@ test(
     };
     try {
       assert.equal(
-        (await post("users", { ...signup, ...proof, reclaim: true })).status,
+        (await post("users", { ...signup, ...proof, reclaim: true }))
+          .httpStatus,
         503,
       );
     } finally {
@@ -138,7 +142,7 @@ test(
     );
     assert.equal(await Customer.countDocuments(), 2);
     assert.equal((await User.findOne({ email })).isAdmin, false);
-    assert.equal((await post("auth/verify-token", { token })).status, 401);
+    assert.equal((await post("auth/verify-token", { token })).httpStatus, 401);
     const target = "other@example.com";
     const recovery = await challenge({
       purpose: "recover",
@@ -154,7 +158,7 @@ test(
     assert.equal(restored.user.isAdmin, true);
     assert.equal(
       (await post("auth/email/confirm", { purpose: "recover", ...recovery }))
-        .status,
+        .httpStatus,
       400,
     );
     const corrected = "corrected@example.com";
@@ -169,7 +173,7 @@ test(
     );
     assert.equal(changed.user.email, corrected);
     assert.equal(
-      (await post("auth/verify-token", { token: restored.token })).status,
+      (await post("auth/verify-token", { token: restored.token })).httpStatus,
       401,
     );
     assert.equal(await Customer.countDocuments(), 2);
@@ -188,7 +192,7 @@ test(
           { purpose: "account", email: correctedAddress },
           session,
         )
-      ).status,
+      ).httpStatus,
       400,
     );
     const fix = await challenge(
@@ -202,7 +206,7 @@ test(
           { purpose: "account", ...fix },
           changed.token,
         )
-      ).status,
+      ).httpStatus,
       400,
     );
     const verified = await post(
@@ -232,7 +236,7 @@ test(
       verified.token,
     );
     assert.equal(
-      (await post("auth/verify-reset-token", { token: reset })).status,
+      (await post("auth/verify-reset-token", { token: reset })).httpStatus,
       400,
     );
     const lost = await User.create({
@@ -266,7 +270,7 @@ test(
           email: contact,
           invitation,
         })
-      ).status,
+      ).httpStatus,
       400,
     );
     const blocked = "blocked@example.com";
@@ -278,11 +282,14 @@ test(
       code: attempt.code === "999999" ? "000000" : "999999",
     };
     for (let i = 0; i < 5; i++)
-      assert.equal((await post("users", wrong)).status, 400);
-    assert.equal((await post("users", { ...wrong, ...attempt })).status, 400);
+      assert.equal((await post("users", wrong)).httpStatus, 400);
+    assert.equal(
+      (await post("users", { ...wrong, ...attempt })).httpStatus,
+      400,
+    );
     assert.equal(
       (await post("auth/email/request", { purpose: "signup", email: blocked }))
-        .status,
+        .httpStatus,
       429,
     );
     assert.equal(await User.countDocuments({ email: blocked }), 0);
@@ -293,12 +300,150 @@ test(
       { $set: { expires: new Date(0) } },
     );
     assert.equal(
-      (await post("users", { ...signup, email: fresh, ...expired })).status,
+      (await post("users", { ...signup, email: fresh, ...expired })).httpStatus,
       400,
     );
+    // Advance the resend deadline as well as the OTP expiry.
+    await Limit.deleteOne({
+      _id: key("resend", key("slot", "signup", fresh), fresh),
+    });
     const valid = await challenge({ email: fresh, purpose: "signup" });
     assert.ok(
       (await post("users", { ...signup, email: fresh, ...valid })).token,
+    );
+
+    await t.test(
+      "correcting a typo replaces its code and preserves both accounts on reclamation",
+      async () => {
+        const owner = await User.create({
+          name,
+          email: "wrong@example.com",
+          password: old.password,
+        });
+        const other = await User.create({
+          name: "Previous",
+          email: "occupied@example.com",
+          password: old.password,
+          isAdmin: true,
+        });
+        const count = await Customer.countDocuments();
+        const session = owner.generateAuthToken();
+        const send = (email) =>
+          challenge({ purpose: "account", email, password }, session);
+        const confirm = (proof, reclaim = false) =>
+          post(
+            "auth/email/confirm",
+            { purpose: "account", ...proof, reclaim },
+            session,
+          );
+        const typo = await send(owner.email);
+        const proof = await send(other.email);
+        assert.equal((await confirm(typo)).httpStatus, 400);
+        assert.equal(
+          (
+            await post(
+              "auth/email/request",
+              { purpose: "account", email: owner.email },
+              session,
+            )
+          ).httpStatus,
+          429,
+        );
+        assert.equal((await confirm(proof)).id, "confirmReclaim");
+        assert.equal(
+          String((await User.findOne({ email: other.email }))._id),
+          String(other._id),
+        );
+        const claim = await confirm(proof, true);
+        assert.equal(claim.user._id, String(owner._id));
+        assert.equal(claim.user.isAdmin, false);
+        const displaced = await User.findById(other._id);
+        assert.ok(displaced.formerKey);
+        assert.equal(displaced.email, undefined);
+        assert.equal(displaced.isAdmin, true);
+        assert.equal(await Customer.countDocuments(), count);
+        const protectedProof = await challenge(
+          { purpose: "account", email: other.email, password },
+          changed.token,
+        );
+        assert.equal(
+          (
+            await post(
+              "auth/email/confirm",
+              { purpose: "account", ...protectedProof, reclaim: true },
+              changed.token,
+            )
+          ).httpStatus,
+          409,
+        );
+        assert.equal(
+          String((await User.findOne({ email: other.email }))._id),
+          String(owner._id),
+        );
+      },
+    );
+    await t.test(
+      "legacy moderation is limited to the compatibility window and never follows reused addresses",
+      async () => {
+        const target = await User.create({
+          name,
+          email: "pending@example.com",
+          password: old.password,
+        });
+        await User.updateOne(
+          { _id: old._id },
+          { $push: { requests: { requesterId: target._id } } },
+        );
+        const moderate = (id, action) =>
+          post(
+            "users/admin/" + encodeURIComponent(id) + "/" + action,
+            {},
+            changed.token,
+          );
+        assert.equal((await moderate(target.email, "grant")).httpStatus, 409);
+        process.env.EMAIL_COMPAT = "true";
+        try {
+          assert.equal((await moderate(target.email, "grant")).httpStatus, 200);
+          assert.equal(
+            (await moderate(target.email, "revoke")).httpStatus,
+            200,
+          );
+          const session = target.generateAuthToken();
+          const proof = await challenge(
+            { purpose: "account", email: "moved@example.com", password },
+            session,
+          );
+          const moved = await post(
+            "auth/email/confirm",
+            { purpose: "account", ...proof },
+            session,
+          );
+          assert.equal(moved.user.email, "moved@example.com");
+          const replacement = await User.create({
+            name,
+            email: target.email,
+            password: old.password,
+            verifiedAt: new Date(),
+          });
+          await User.updateOne(
+            { _id: old._id },
+            { $push: { requests: { requesterId: replacement._id } } },
+          );
+          assert.equal((await moderate(target.email, "grant")).httpStatus, 409);
+          assert.equal((await User.findById(replacement._id)).isAdmin, false);
+          assert.equal(
+            (await moderate(replacement._id, "grant")).httpStatus,
+            200,
+          );
+          assert.equal(
+            (await moderate(target.email, "revoke")).httpStatus,
+            409,
+          );
+          assert.equal((await User.findById(replacement._id)).isAdmin, true);
+        } finally {
+          delete process.env.EMAIL_COMPAT;
+        }
+      },
     );
   },
 );

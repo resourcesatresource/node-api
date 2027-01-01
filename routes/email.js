@@ -32,6 +32,11 @@ const finish = Joi.object({
     .pattern(/^\d{6}$/)
     .required(),
   invitation: ticket,
+  reclaim: Joi.when("purpose", {
+    is: "account",
+    then: Joi.boolean(),
+    otherwise: Joi.forbidden(),
+  }),
   newPassword: requiredFor("support", secret.trim().min(8)),
 });
 function validate(schema) {

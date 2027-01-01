@@ -930,7 +930,7 @@
           "schema": {
             "$ref": "#/components/schemas/ObjectId"
           },
-          "description": "Account ID"
+          "description": "Account ID. Compatibility mode temporarily accepts a current email that has not been retired."
         }
       ],
       "post": {
@@ -968,6 +968,9 @@
           },
           "502": {
             "$ref": "#/components/responses/InvalidToken"
+          },
+          "409": {
+            "description": "Reload the administrator list and use the current account ID."
           }
         }
       }
@@ -981,7 +984,7 @@
           "schema": {
             "$ref": "#/components/schemas/ObjectId"
           },
-          "description": "Account ID"
+          "description": "Account ID. Compatibility mode temporarily accepts a current email that has not been retired."
         }
       ],
       "post": {
@@ -1035,6 +1038,9 @@
           },
           "502": {
             "$ref": "#/components/responses/InvalidToken"
+          },
+          "409": {
+            "description": "Reload the administrator list and use the current account ID."
           }
         }
       }
@@ -1660,6 +1666,10 @@
                     "type": "string",
                     "format": "password",
                     "minLength": 8
+                  },
+                  "reclaim": {
+                    "type": "boolean",
+                    "description": "Only for account changes. Set true after the user confirms a confirmReclaim response."
                   }
                 },
                 "required": [
@@ -1698,7 +1708,7 @@
             "description": "Invalid details or expired code."
           },
           "409": {
-            "description": "Account or address changed."
+            "description": "Handle confirmReclaim by requesting explicit confirmation before retrying the same code. Other conflicts require a different address or a fresh request."
           },
           "429": {
             "description": "Try later."

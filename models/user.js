@@ -9,6 +9,7 @@ const userSchema = mongoose.Schema({
     type: String,
   },
   verifiedAt: Date,
+  retiredEmails: { type: [String], default: undefined, index: true },
   support: { digest: String, address: String, expires: Date, caseId: String },
   sessionVersion: { type: Number, default: 0 },
   superUser: Boolean,

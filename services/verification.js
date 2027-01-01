@@ -48,11 +48,9 @@ function endpoint(handler) {
           .status(409)
           .json({ message: "Address or request already in use." });
       console.error("Email operation failed", e.name, e.code);
-      res
-        .status(503)
-        .json({
-          message: "Unable to complete verification. Please try again.",
-        });
+      res.status(503).json({
+        message: "Unable to complete verification. Please try again.",
+      });
     }
   };
 }
@@ -111,10 +109,18 @@ async function request(req, res) {
   const now = Date.now();
   const lifetime = 10 * 60 * 1000,
     cooldown = 60 * 1000;
-  // Replace the previous challenge for this account atomically after the cooldown.
+  // Cool down each destination separately. Switching addresses replaces the
+  // account's previous challenge, including the code sent to a typo.
+  const cooldownId = key("resend", slot, target);
+  const until = new Date(now + cooldown);
   try {
+    await Limit.updateOne(
+      { _id: cooldownId, expires: { $lte: new Date(now) } },
+      { $set: { expires: until } },
+      { upsert: true },
+    );
     await Challenge.findOneAndUpdate(
-      { slot, expires: { $lte: new Date(now + lifetime - cooldown) } },
+      { slot },
       {
         $set: {
           digest: key("otp", id, code),
@@ -152,6 +158,7 @@ async function request(req, res) {
     );
   } catch {
     await Challenge.deleteOne({ challengeId: id });
+    await Limit.deleteOne({ _id: cooldownId, expires: until });
     fail(503, "Could not send your code. Check the address and try again.");
   }
   res.json({ challengeId: id });
@@ -195,6 +202,35 @@ const invalidate = {
   $inc: { sessionVersion: 1 },
   $unset: { reset_token: 1, support: 1 },
 };
+// Run in the same transaction as assigning the verified address.
+async function releaseAddress(email, ownerId, reclaim, session) {
+  const old = await User.findOne({ email }).session(session);
+  if (old && !old._id.equals(ownerId)) {
+    if (
+      old.verifiedAt ||
+      process.env.EMAIL_COMPAT === "true" ||
+      process.env.EMAIL_RECLAIM !== "true"
+    )
+      fail(409, "This address is in use. Sign in or contact support.");
+    if (!reclaim)
+      fail(
+        409,
+        "An unverified account uses this address. Confirm that you want to claim it without transferring any data.",
+        "confirmReclaim",
+      );
+    const result = await User.updateOne(
+      { _id: old._id, email, verifiedAt: null },
+      {
+        ...invalidate,
+        $unset: { ...invalidate.$unset, email: 1 },
+        $set: { formerKey: key("former", email) },
+      },
+      { session },
+    );
+    if (!result.modifiedCount) fail(409, "The address is no longer available.");
+  }
+}
+
 async function signup(req, res) {
   const { name, password, reclaim } = req.body;
   const email = normalize(req.body.email);
@@ -204,32 +240,7 @@ async function signup(req, res) {
     "signup",
     null,
     async (proof, session) => {
-      const old = await User.findOne({ email }).session(session);
-      if (old) {
-        if (
-          old.verifiedAt ||
-          process.env.EMAIL_COMPAT === "true" ||
-          process.env.EMAIL_RECLAIM !== "true"
-        )
-          fail(409, "This address is in use. Sign in or contact support.");
-        if (!reclaim)
-          fail(
-            409,
-            "An unverified account uses this address. Create a separate account without its data?",
-            "confirmReclaim",
-          );
-        const result = await User.updateOne(
-          { _id: old._id, email, verifiedAt: null },
-          {
-            ...invalidate,
-            $unset: { ...invalidate.$unset, email: 1 },
-            $set: { formerKey: key("former", email) },
-          },
-          { session },
-        );
-        if (!result.modifiedCount)
-          fail(409, "The address is no longer available.");
-      }
+      await releaseAddress(email, null, reclaim, session);
       const account = new User({
         name,
         email,
@@ -265,11 +276,26 @@ async function confirm(req, res) {
         where["support.expires"] = { $gt: new Date() };
         where.verifiedAt = null;
       }
+      if (purpose === "account" && proof.target !== req.user.email) {
+        await releaseAddress(
+          proof.target,
+          proof.owner,
+          req.body.reclaim,
+          session,
+        );
+      }
+      const previous =
+        process.env.EMAIL_COMPAT === "true"
+          ? await User.findOne(where).select("email").session(session)
+          : null;
       const updated = await User.findOneAndUpdate(
         where,
         {
           ...invalidate,
           $unset: { ...invalidate.$unset, formerKey: 1 },
+          ...(previous?.email && proof.target !== previous.email
+            ? { $addToSet: { retiredEmails: key("retired", previous.email) } }
+            : {}),
           $set: {
             email: proof.target,
             verifiedAt: new Date(),

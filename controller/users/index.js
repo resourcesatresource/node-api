@@ -2,6 +2,7 @@ const {
   endpoint,
   signup,
   normalize,
+  key,
   invalidate,
 } = require("../../services/verification");
 const { isEmpty, pick } = require("lodash");
@@ -167,25 +168,52 @@ const getAdminStatusHandler = async (req, res) => {
     .end();
 };
 
+// Old clients send an email. Resolve it only during the compatibility
+// window, and never let a stale admin screen act on a replacement owner.
+async function adminTarget(value) {
+  if (/^[a-f0-9]{24}$/i.test(value)) return { _id: value };
+  if (process.env.EMAIL_COMPAT !== "true" || !value.includes("@")) return null;
+  const email = normalize(value);
+  const user = await getByEmail(email);
+  if (!user || (await User.exists({ retiredEmails: key("retired", email) })))
+    return null;
+  return { _id: user._id, email };
+}
+
 const postAdminHandler = async (req, res) => {
-  const id = req.params.id;
-  if (!req.user.requests.some((r) => String(r.requesterId) === id))
-    throwError("userNotInRequestersList");
+  const target = await adminTarget(req.params.id);
+  if (
+    !target ||
+    !req.user.requests.some((r) => String(r.requesterId) === String(target._id))
+  )
+    return res
+      .status(409)
+      .json({ message: "Pending request changed. Refresh the list." });
   const grant = await User.updateOne(
-    { _id: id, verifiedAt: { $type: "date" } },
+    {
+      ...target,
+      ...(process.env.EMAIL_COMPAT === "true"
+        ? {}
+        : { verifiedAt: { $type: "date" } }),
+    },
     { $set: { isAdmin: true } },
   );
-  if (!grant.matchedCount) throwError("userWithEmailNotExists");
+  if (!grant.matchedCount)
+    return res
+      .status(409)
+      .json({ message: "Account unavailable. Refresh the list." });
   await User.updateOne(
     { _id: req.user._id },
-    { $pull: { requests: { requesterId: id } } },
+    { $pull: { requests: { requesterId: target._id } } },
   );
   return res.end();
 };
 const getAdminRequestsHandler = async (req, res) => {
   const rows = await User.find({
     _id: { $in: req.user.requests.map((r) => r.requesterId) },
-    verifiedAt: { $type: "date" },
+    ...(process.env.EMAIL_COMPAT === "true"
+      ? {}
+      : { verifiedAt: { $type: "date" } }),
   });
   return res.json(
     rows.map((u) => ({
@@ -198,19 +226,19 @@ const getAdminRequestsHandler = async (req, res) => {
   );
 };
 const postAdminRevokeHandler = async (req, res) => {
-  const user = await getById(req.params.id);
-  if (user?.superUser) throwError(ErrorKind.unauthorizedNotSuperAdmin);
-  if (!user) {
-    throwError(ErrorKind.userWithEmailNotExists);
-  }
-
-  if (!user.isAdmin) {
-    throwError(ErrorKind.userNotAdmin);
-  }
-
-  user.isAdmin = false;
-  await user.save();
-
+  const target = await adminTarget(req.params.id);
+  if (!target)
+    return res
+      .status(409)
+      .json({ message: "Account changed. Refresh the list." });
+  const result = await User.updateOne(
+    { ...target, isAdmin: true, superUser: { $ne: true } },
+    { $set: { isAdmin: false } },
+  );
+  if (!result.matchedCount)
+    return res
+      .status(409)
+      .json({ message: "Administrator unavailable. Refresh the list." });
   return res.json({ status: CUSTOM_RESPONSE_STATUS.OK }).end();
 };
 
