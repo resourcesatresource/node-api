@@ -11,7 +11,10 @@ const {
 const { validateInputFields, validateObjectId } = require("../../validators/");
 const { throwError } = require("../../utils/errors");
 const { ErrorKind } = require("../../constants/errors");
-const { checkIfConnectionExists } = require("./helpers");
+const {
+  checkIfConnectionExists,
+  resolveCustomerCreatedAt,
+} = require("./helpers");
 const { User } = require("../../models/user");
 const { serializeProfileImage } = require("../../utils/profileImage");
 
@@ -78,6 +81,17 @@ const getCustomerDetailsHandler = async (req, res) => {
             ...customer,
             ...(customer.userId ? { userId: { ...customer.userId } } : {}),
           };
+
+    const resolvedCreatedAt = resolveCustomerCreatedAt({
+      ...customerObj,
+      $isDefault:
+        typeof customer.$isDefault === "function"
+          ? customer.$isDefault.bind(customer)
+          : undefined,
+    });
+    if (resolvedCreatedAt) {
+      customerObj.createdAt = resolvedCreatedAt;
+    }
 
     if (customerObj?.userId) {
       if (customerObj.userId.name) {

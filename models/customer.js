@@ -24,14 +24,6 @@ const customerSchema = new mongoose.Schema({
     required: false,
     default: false,
   },
-  createdAt: {
-    type: Date,
-    default: Date.now,
-  },
-  updatedAt: {
-    type: Date,
-    default: Date.now,
-  },
   connections: [
     {
       name: {
@@ -62,7 +54,7 @@ const customerSchema = new mongoose.Schema({
       },
     },
   ],
-});
+}, { timestamps: true });
 
 const Customer = new mongoose.model("customer", customerSchema);
 
