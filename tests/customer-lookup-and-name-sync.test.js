@@ -183,3 +183,64 @@ test("patchUserProfileHandler syncs updated name to Customer record", async (t) 
   assert.ok(updateCalls[0][1].$set.updatedAt instanceof Date);
   assert.deepEqual(res.body, { status: "OK" });
 });
+
+test("legacy Customer hydration does not fabricate createdAt/updatedAt and falls back to userId timestamp", async (t) => {
+  const userId = new mongoose.Types.ObjectId("679c9f686c20cfe813435e8b");
+  const customerId = new mongoose.Types.ObjectId("679c9f686c20cfe813435e8d");
+
+  const hydrated = Customer.hydrate({
+    _id: customerId,
+    userId,
+    name: "Legacy User",
+    connections: [],
+  });
+  assert.equal(hydrated.createdAt, undefined);
+  assert.equal(hydrated.updatedAt, undefined);
+
+  t.mock.method(Customer, "find", () => ({
+    async populate() {
+      return [
+        {
+          toObject: () => ({
+            _id: customerId,
+            name: "Legacy User",
+            userId: { _id: userId, username: "legacy", name: "Legacy User" },
+            connections: [],
+          }),
+        },
+      ];
+    },
+  }));
+
+  const res = createMockRes();
+  await getCustomerDetailsHandler({ params: { id: String(userId) } }, res);
+
+  assert.equal(res.body[0].createdAt.toISOString(), "2025-01-31T10:01:12.000Z");
+  assert.equal(res.body[0].updatedAt, undefined);
+});
+
+test("getCustomerDetailsHandler preserves stored createdAt when present", async (t) => {
+  const userId = new mongoose.Types.ObjectId("679c9f686c20cfe813435e8b");
+  const storedCreatedAt = new Date("2025-02-10T08:00:00.000Z");
+
+  t.mock.method(Customer, "find", () => ({
+    async populate() {
+      return [
+        {
+          toObject: () => ({
+            _id: "cust-stored",
+            name: "Stored User",
+            createdAt: storedCreatedAt,
+            userId: { _id: userId, username: "stored", name: "Stored User" },
+            connections: [],
+          }),
+        },
+      ];
+    },
+  }));
+
+  const res = createMockRes();
+  await getCustomerDetailsHandler({ params: { id: String(userId) } }, res);
+
+  assert.equal(res.body[0].createdAt.toISOString(), storedCreatedAt.toISOString());
+});
