@@ -59,6 +59,16 @@ const userSchema = mongoose.Schema({
       required: false,
     },
   },
+  profileHeader: {
+    data: {
+      type: Buffer,
+      required: false,
+    },
+    contentType: {
+      type: String,
+      required: false,
+    },
+  },
 });
 
 // adding token generation method

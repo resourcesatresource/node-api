@@ -5,7 +5,7 @@ const { error, logger } = require("../../middleware");
 const { CUSTOM_RESPONSE_STATUS } = require("../../constants");
 
 module.exports = function (app) {
-  app.use(express.json());
+  app.use(express.json({ limit: "1mb" }));
 
   app.get("/health-check", async (_, res) => {
     return res.json({

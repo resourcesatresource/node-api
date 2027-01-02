@@ -64,6 +64,10 @@ test("getCustomerDetailsHandler resolves 12-character usernames and uses User.na
                 username: "bhagwat_tech",
                 name: "Bhagwat Mishra",
                 profileImage: undefined,
+                profileHeader: {
+                  data: Buffer.from("header"),
+                  contentType: "image/jpeg",
+                },
               },
               connections: [],
             }),
@@ -80,13 +84,17 @@ test("getCustomerDetailsHandler resolves 12-character usernames and uses User.na
   assert.equal(String(customerFindQueries[0].userId), String(userId));
   assert.deepEqual(populateArgs, {
     path: "userId",
-    select: "profileImage username name",
+    select: "profileImage profileHeader username name",
   });
   assert.equal(res.ended, true);
   assert.equal(res.body.length, 1);
   assert.equal(res.body[0].name, "Bhagwat Mishra");
   assert.equal("name" in res.body[0].userId, false);
   assert.equal(res.body[0].userId.username, "bhagwat_tech");
+  assert.equal(
+    res.body[0].userId.profileHeader,
+    `data:image/jpeg;base64,${Buffer.from("header").toString("base64")}`,
+  );
 });
 
 test("getCustomerDetailsHandler falls back to username lookup when 24-hex ID matches no customer", async (t) => {

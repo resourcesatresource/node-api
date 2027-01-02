@@ -652,7 +652,7 @@
         ],
         "operationId": "updateProfile",
         "summary": "Update your profile",
-        "description": "Send any combination of name, username, and profileImage. Use POST /api/auth/verify-token to read the updated profile.",
+        "description": "Send any combination of name, username, profileImage, and profileHeader. Use POST /api/auth/verify-token to read the updated profile.",
         "x-access": "JWT in x-auth-token",
         "security": [
           {
@@ -2062,7 +2062,12 @@
           "profileImage": {
             "type": "string",
             "nullable": true,
-            "description": "Base64 image or image data URL. Send null or empty string to remove the stored profile image."
+            "description": "Base64 image or image data URL (JPEG, PNG, or WebP; up to 600 KB decoded). Send null or empty string to remove the stored profile image."
+          },
+          "profileHeader": {
+            "type": "string",
+            "nullable": true,
+            "description": "Base64 banner image or image data URL (JPEG, PNG, or WebP; up to 600 KB decoded). Send null or empty string to remove the stored profile header."
           }
         },
         "example": {
@@ -2208,12 +2213,18 @@
                 "type": "string",
                 "description": "Image data URL, or null when the profile has no image.",
                 "nullable": true
+              },
+              "profileHeader": {
+                "type": "string",
+                "description": "Header banner data URL, or null when the profile has no header image.",
+                "nullable": true
               }
             },
             "required": [
               "_id",
               "role",
-              "profileImage"
+              "profileImage",
+              "profileHeader"
             ]
           },
           "verificationRequired": {
@@ -2234,7 +2245,8 @@
             "isAdmin": false,
             "role": "user",
             "username": "samlee",
-            "profileImage": null
+            "profileImage": null,
+            "profileHeader": null
           },
           "verificationRequired": false
         }
@@ -2631,11 +2643,17 @@
                     "type": "string",
                     "description": "Profile image data URL, or null when absent.",
                     "nullable": true
+                  },
+                  "profileHeader": {
+                    "type": "string",
+                    "description": "Profile header banner data URL, or null when absent.",
+                    "nullable": true
                   }
                 },
                 "required": [
                   "_id",
-                  "profileImage"
+                  "profileImage",
+                  "profileHeader"
                 ],
                 "nullable": true
               }
@@ -2649,7 +2667,8 @@
           "_id": "507f1f77bcf86cd799439013",
           "userId": {
             "_id": "507f1f77bcf86cd799439011",
-            "profileImage": null
+            "profileImage": null,
+            "profileHeader": null
           },
           "name": "Sam Lee",
           "isGold": false,
