@@ -28,7 +28,7 @@ const getCustomersHandler = async (_, res) => {
   return res.json(user).end();
 };
 
-const CUSTOMER_USER_SELECT = "profileImage username name";
+const CUSTOMER_USER_SELECT = "profileImage profileHeader username name";
 
 const getCustomerDetailsHandler = async (req, res) => {
   const { id } = req.params;
@@ -100,6 +100,9 @@ const getCustomerDetailsHandler = async (req, res) => {
       delete customerObj.userId.name;
       customerObj.userId.profileImage = serializeProfileImage(
         customerObj.userId.profileImage,
+      );
+      customerObj.userId.profileHeader = serializeProfileImage(
+        customerObj.userId.profileHeader,
       );
     }
 

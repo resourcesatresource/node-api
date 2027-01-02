@@ -245,7 +245,7 @@ const postAdminRevokeHandler = async (req, res) => {
 const patchUserProfileHandler = async (req, res) => {
   validateInputFields(patchUserProfileSchema, req.body);
 
-  const { name, username, profileImage } = req.body;
+  const { name, username, profileImage, profileHeader } = req.body;
   const { email } = req.user;
 
   if (username) {
@@ -254,6 +254,28 @@ const patchUserProfileHandler = async (req, res) => {
     if (isUsernameExists && isUsernameExists.email !== email) {
       throwError(ErrorKind.usernameAlreadyTaken);
     }
+  }
+
+  let parsedProfileImage;
+  let parsedProfileHeader;
+  try {
+    if (profileImage) {
+      parsedProfileImage = parseProfileImageInput(profileImage, {
+        validate: true,
+        fieldLabel: "Profile image",
+      });
+    }
+    if (profileHeader) {
+      parsedProfileHeader = parseProfileImageInput(profileHeader, {
+        validate: true,
+        fieldLabel: "Profile header image",
+      });
+    }
+  } catch (error) {
+    return res
+      .status(error.statusCode || 400)
+      .json({ message: error.message })
+      .end();
   }
 
   const user = await getById(req.user._id);
@@ -270,8 +292,14 @@ const patchUserProfileHandler = async (req, res) => {
 
   if (profileImage === null || profileImage === "") {
     user.profileImage = undefined;
-  } else if (profileImage) {
-    user.profileImage = parseProfileImageInput(profileImage);
+  } else if (parsedProfileImage) {
+    user.profileImage = parsedProfileImage;
+  }
+
+  if (profileHeader === null || profileHeader === "") {
+    user.profileHeader = undefined;
+  } else if (parsedProfileHeader) {
+    user.profileHeader = parsedProfileHeader;
   }
 
   await user.save();
