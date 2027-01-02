@@ -67,7 +67,7 @@ const getCustomerDetailsHandler = async (req, res) => {
   }
 
   if (isEmpty(customers)) {
-    throwError(ErrorKind.unableToAccessData);
+    throwError(ErrorKind.noRecordsFound);
   }
 
   const response = customers.map((customer) => {

@@ -135,6 +135,22 @@ test("getCustomerDetailsHandler falls back to username lookup when 24-hex ID mat
   assert.equal(res.body[0].name, "Hex User");
 });
 
+test("getCustomerDetailsHandler throws noRecordsFound when a 24-hex ID matches no customer or username", async (t) => {
+  const missingId = "66a6754a2c8d524ad94f4c99";
+
+  t.mock.method(User, "findOne", async () => null);
+  t.mock.method(Customer, "find", () => ({
+    async populate() {
+      return [];
+    },
+  }));
+
+  await assert.rejects(
+    () => getCustomerDetailsHandler({ params: { id: missingId } }, createMockRes()),
+    { message: "No records found for this resource.:404" },
+  );
+});
+
 test("patchUserProfileHandler syncs updated name to Customer record", async (t) => {
   const updateCalls = [];
   const fakeUser = {
